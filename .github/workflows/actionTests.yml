@@ -85,3 +85,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./commitMinimums
+
+  # Every minimum of this project passes, so the action must change nothing.
+  bisect-nothing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./bisectMinimums
+      - run: git diff --exit-code pyproject.toml

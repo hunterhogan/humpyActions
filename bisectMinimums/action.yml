@@ -1,0 +1,13 @@
+name: Bisect the minimums of a project
+description: >-
+  Test each section of `pyproject.toml` with the oldest releases that its requirements allow. If the tests fail, find the
+  requirements that are at fault, bisect their releases for the oldest that passes, and write the new minimums to
+  `pyproject.toml`. Fails if a section still fails. Commit the file with `commitMinimums`.
+runs:
+  using: composite
+  steps:
+    # pipx installs the requirements that the module lists in its first lines.
+    - shell: bash
+      env:
+        PYTHONUNBUFFERED: '1'
+      run: pipx run "$GITHUB_ACTION_PATH/../humpyActions/bisectMinimums.py"

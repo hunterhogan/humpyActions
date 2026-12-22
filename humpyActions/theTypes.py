@@ -17,7 +17,10 @@ Classes
 """
 from __future__ import annotations
 
-from typing import TypedDict
+from collections.abc import MutableSequence
+from typing import TypeAlias, TypedDict
+
+Place: TypeAlias = tuple[MutableSequence[str], int]
 
 class ManifestFile(TypedDict):
 	"""Describe one build of a version of Python.
@@ -50,6 +53,10 @@ class Manifest(TypedDict):
 
 	version: str
 	files: list[ManifestFile]
+
+# ruff: ignore[undocumented-public-class]
+class ReleaseFile(TypedDict):
+	yanked: bool
 
 class Testbed(TypedDict):
 	"""Pair a runner with a version of Python.
