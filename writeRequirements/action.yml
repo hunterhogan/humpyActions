@@ -1,0 +1,15 @@
+name: Write the requirements of a section
+description: >-
+  Write `build.in` and `overrides.txt` in the folder `RUNNER_TEMP`, and set the environment variables `PROJECT`,
+  `PYTHON_LOWEST`, and `TESTING`, so that uv can resolve the minimum versions of one section.
+inputs:
+  section:
+    description: An item from the output of `findSections`. Empty text means `dependencies`.
+    default: ''
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        SECTION: ${{ inputs.section }}
+      run: python3 "$GITHUB_ACTION_PATH/../humpyActions/writeRequirements.py"

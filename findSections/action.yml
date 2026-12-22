@@ -1,0 +1,12 @@
+name: Find the sections of requirements
+description: List `dependencies`, each extra, and each dependency group of `pyproject.toml` as arguments for uv.
+outputs:
+  sections:
+    description: A JSON list for a matrix. Each item is an argument for `uv pip compile`, such as `--group testing`.
+    value: ${{ steps.findSections.outputs.sections }}
+runs:
+  using: composite
+  steps:
+    - id: findSections
+      shell: bash
+      run: python3 "$GITHUB_ACTION_PATH/../humpyActions/findSections.py"

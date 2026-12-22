@@ -1,0 +1,20 @@
+name: Make the testbeds of a project
+description: >-
+  List the runners and the versions of Python that `requires-python` in `pyproject.toml` allows. A repository that is not
+  public gets only Linux, because Windows and macOS runners are free only in public repositories.
+outputs:
+  newest:
+    description: The newest supported Python on Linux.
+    value: ${{ steps.makeTestbeds.outputs.newest }}
+  testbeds:
+    description: A JSON list for `matrix.include`. Each item has `os` and `pythonVersion`.
+    value: ${{ steps.makeTestbeds.outputs.testbeds }}
+runs:
+  using: composite
+  steps:
+    # pipx installs the requirements that the module lists in its first lines.
+    - id: makeTestbeds
+      shell: bash
+      env:
+        REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
+      run: pipx run "$GITHUB_ACTION_PATH/../humpyActions/makeTestbeds.py"

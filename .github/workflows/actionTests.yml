@@ -1,0 +1,88 @@
+# This workflow tests the actions of the checkout. The shared workflows use the actions of an earlier commit.
+name: Action Tests
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+
+  check-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "pip>=25.1"
+      - run: pip install -e . --group checking
+      # The shared ty settings name this folder, which Git does not track.
+      - run: mkdir -p typings
+      - run: ruff check
+      - run: pyrefly check
+      - run: ty check
+      - run: isort --check-only humpyActions
+      - run: pytest
+
+  find:
+    runs-on: ubuntu-latest
+    outputs:
+      newest: ${{ steps.makeTestbeds.outputs.newest }}
+      sections: ${{ steps.findSections.outputs.sections }}
+      testbeds: ${{ steps.makeTestbeds.outputs.testbeds }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: findSections
+        uses: ./findSections
+      - id: makeTestbeds
+        uses: ./makeTestbeds
+
+  use-sections:
+    needs: find
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        section: ${{ fromJson(needs.find.outputs.sections) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./writeRequirements
+        with:
+          section: ${{ matrix.section }}
+      - run: test "$PROJECT" = humpyActions && test "$PYTHON_LOWEST" = 3.12 && test "$TESTING" = '--group testing'
+      - run: grep setuptools "$RUNNER_TEMP/build.in" && grep file:/// "$RUNNER_TEMP/overrides.txt"
+
+  use-testbeds:
+    needs: find
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.find.outputs.testbeds) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.pythonVersion }}
+      - run: python -m pip install "pip>=25.1"
+      - run: pip install -e . --group testing
+      - run: pytest
+
+  check-wheel:
+    needs: find
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ needs.find.outputs.newest }}
+      - run: pip wheel --no-deps --wheel-dir dist .
+      - run: pip install dist/*.whl
+      - uses: ./checkWheel
+
+  # `pyproject.toml` has no change here, so the action must find the file on GitHub and commit nothing.
+  commit-nothing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./commitMinimums

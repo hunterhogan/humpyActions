@@ -1,0 +1,16 @@
+name: Check a wheel
+description: >-
+  Check that a wheel has every tracked file of its packages and that each module imports without extras. First, install the
+  wheel in the Python that the command `python` runs.
+inputs:
+  wheel:
+    description: The path to the wheel. A pattern must match one file.
+    default: dist/*.whl
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        WHEEL: ${{ inputs.wheel }}
+      # `$WHEEL` has no quotation marks, so that Bash expands a pattern.
+      run: git ls-files -z | python "$GITHUB_ACTION_PATH/../humpyActions/checkWheel.py" $WHEEL

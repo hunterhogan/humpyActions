@@ -1,0 +1,17 @@
+name: Commit the new minimums
+description: >-
+  If `pyproject.toml` changed, format it with tombi, commit it to the branch through the GitHub API, and start this workflow
+  again. The job needs the permissions `actions: write` and `contents: write`, and the workflow needs `workflow_dispatch`.
+inputs:
+  token:
+    description: The token that makes the commit.
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: git diff --quiet pyproject.toml || pipx run tombi format pyproject.toml
+    - shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+      run: python3 "$GITHUB_ACTION_PATH/../humpyActions/commitMinimums.py"

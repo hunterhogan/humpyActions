@@ -1,0 +1,15 @@
+name: Make a GitHub release
+description: >-
+  Make the GitHub release of the version in `pyproject.toml` if it does not exist. The job needs the permission
+  `contents: write`.
+inputs:
+  token:
+    description: The token that makes the release.
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+      run: python3 "$GITHUB_ACTION_PATH/../humpyActions/makeRelease.py"
