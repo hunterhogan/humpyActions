@@ -37,6 +37,12 @@ if TYPE_CHECKING:
 
 #================== Requirements of `pyproject.toml` ==============================================
 
+def findExtras(boxOfRequirements: Iterable[Iterable[object]], project: str) -> list[NormalizedName]:
+	boxOfRequirement: Iterable[Requirement] = map(Requirement, filter(isText吗, chain.from_iterable(boxOfRequirements)))
+	boxOfExtras: Iterable[set[str]] = map(attrgetter('extras'), filter(partial(isProject吗, project), boxOfRequirement))
+	#=SIN= `sorted`: `extras` is a set, and its order, which decides the minimum that changes, differs between processes.
+	return sorted(set(map(canonicalize_name, chain.from_iterable(boxOfExtras))))
+
 def findPlaces(boxOfRequirements: Collection[MutableSequence[str]], project: str, python: str) -> dict[NormalizedName, Place]:
 	boxOfPlace: tuple[Place, ...] = tuple(filter(partial(needsRelease吗, canonicalize_name(project), python)
 		, chain.from_iterable(map(zip, map(repeat, boxOfRequirements), map(range, map(len, boxOfRequirements))))))
@@ -52,6 +58,12 @@ def findRequirements(pyproject: dict[str, Any], section: str) -> list[MutableSeq
 		while listGroups:
 			listRequirements.insert(1, pyproject['dependency-groups'][listGroups.pop()])
 			listGroups.extend(map(itemgetter('include-group'), filterfalse(isText吗, listRequirements[1])))
+	lookupExtra: dict[str, MutableSequence[str]] = pyproject['project'].get('optional-dependencies', {})
+	lookupExtra = dict(zip(map(canonicalize_name, lookupExtra), map(lookupExtra.__getitem__, lookupExtra), strict=True))
+	listExtras: list[NormalizedName] = []
+	while boxOfExtra := tuple(filterfalse(listExtras.__contains__, findExtras(listRequirements, pyproject['project']['name']))):
+		listExtras.extend(boxOfExtra)
+		listRequirements[1:1] = map(lookupExtra.__getitem__, boxOfExtra)
 	return listRequirements
 
 def findSections(pyproject: dict[str, Any]) -> list[str]:
@@ -73,6 +85,9 @@ def needsRelease吗(project: NormalizedName, python: str, place: Place) -> bool:
 	return (requirement.url is None and canonicalize_name(requirement.name) != project
 		and (requirement.marker is None or requirement.marker.evaluate({'python_full_version': python
 			, 'python_version': '.'.join(python.split('.')[:2])})))
+
+def isProject吗(project: str, requirement: Requirement) -> bool:
+	return canonicalize_name(requirement.name) == canonicalize_name(project)
 
 def isText吗(item: object) -> TypeGuard[str]:
 	return isinstance(item, str)
@@ -125,9 +140,11 @@ def resolve(pathTemporary: Path, project: str, python: str, boxOfSource: tuple[s
 		return None
 	return process.stdout
 
-def writeRequirements(pyproject: dict[str, Any], pathRepository: Path, pathTemporary: Path) -> None:
+def writeRequirements(pyproject: dict[str, Any], pathRepository: Path, pathTemporary: Path, section: str) -> None:
 	(pathTemporary / 'build.in').write_text('\n'.join(pyproject['build-system']['requires']), encoding='utf-8')
-	(pathTemporary / 'overrides.txt').write_text(f"{pyproject['project']['name']} @ {pathRepository.as_uri()}", encoding='utf-8')
+	listExtras: list[NormalizedName] = findExtras(findRequirements(pyproject, section), pyproject['project']['name'])
+	extras: str = f"[{','.join(listExtras)}]" * bool(listExtras)
+	(pathTemporary / 'overrides.txt').write_text(f"{pyproject['project']['name']}{extras} @ {pathRepository.as_uri()}", encoding='utf-8')
 
 #================== Tests of a resolution =========================================================
 
@@ -192,7 +209,7 @@ def bisectMinimums(lookupPlace: Mapping[NormalizedName, Place], resolve: Callabl
 def correctMinimums(pathTemporary: Path, project: str, testing: str, section: str) -> bool:
 	filePyproject: TOMLFile = TOMLFile('pyproject.toml')
 	pyproject: TOMLDocument = filePyproject.read()
-	writeRequirements(pyproject, Path.cwd(), pathTemporary)
+	writeRequirements(pyproject, Path.cwd(), pathTemporary, section)
 	python: str = getPython(pyproject, section)
 	resolveSection: Callable[[str, Iterable[str]], str | None] = partial(resolve, pathTemporary, project, python, ('pyproject.toml', *section.split()))
 	resolveBuild: Callable[[str, Iterable[str]], str | None] = partial(resolve, pathTemporary, project, python, (os.fspath(pathTemporary / 'build.in'),))
@@ -213,7 +230,7 @@ def correctMinimums(pathTemporary: Path, project: str, testing: str, section: st
 	lookupPlace = findPlaces((pyproject['build-system']['requires'],), project, python)
 	setMinimums(lookupPlace, bisectMinimums(lookupPlace, resolveBuild, partial(test, resolveSection('lowest-direct', ()))))
 	filePyproject.write(pyproject)
-	writeRequirements(pyproject, Path.cwd(), pathTemporary)
+	writeRequirements(pyproject, Path.cwd(), pathTemporary, section)
 
 	success吗: bool = test(resolveSection('lowest-direct', ()), resolveBuild('lowest-direct', ()))
 	message = f"The minimums of `{section = }` now have `{success吗 = }`.\n"

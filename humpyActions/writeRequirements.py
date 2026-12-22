@@ -16,11 +16,37 @@ Functions
 """
 from __future__ import annotations
 
+from itertools import chain, filterfalse
 from pathlib import Path
 from typing import Any
 import os
 import re as regex
 import tomllib
+
+# ruff: ignore[undocumented-public-function]
+def findExtras(pyproject: dict[str, Any], section: str) -> list[str]:
+	lookupExtra: dict[str, list[str]] = pyproject['project'].get('optional-dependencies', {})
+	lookupExtra = dict(zip(map(normalizeName, lookupExtra), lookupExtra.values(), strict=True))
+	lookupGroup: dict[str, list[str | dict[str, str]]] = pyproject.get('dependency-groups', {})
+	lookupGroup = dict(zip(map(normalizeName, lookupGroup), lookupGroup.values(), strict=True))
+	listRequirements: list[str | dict[str, str]] = [*pyproject['project'].get('dependencies', [])]
+	kind, _separator, name = section.partition(' ')
+	if kind == '--extra':
+		listRequirements.extend(lookupExtra[normalizeName(name)])
+	if kind == '--group':
+		listRequirements.extend(lookupGroup[normalizeName(name)])
+	listExtras: list[str] = []
+	while listRequirements:
+		requirement: str | dict[str, str] = listRequirements.pop()
+		if isinstance(requirement, dict):
+			listRequirements.extend(lookupGroup[normalizeName(requirement['include-group'])])
+			continue
+		project, extras = regex.findall(r'^\s*([\w.-]+)\s*(?:\[([^\]]*)\])?', requirement)[0]
+		if normalizeName(project) == normalizeName(pyproject['project']['name']):
+			boxOfExtra: tuple[str, ...] = tuple(filterfalse(listExtras.__contains__, map(normalizeName, regex.findall(r'[\w.-]+', extras))))
+			listExtras.extend(boxOfExtra)
+			listRequirements.extend(chain.from_iterable(map(lookupExtra.__getitem__, boxOfExtra)))
+	return listExtras
 
 def getPython(pyproject: dict[str, Any], section: str) -> str:
 	"""Get the lowest version of Python that a section supports.
@@ -68,7 +94,13 @@ def makeEnvironment(pyproject: dict[str, Any], section: str) -> str:
 		f"PYTHON_LOWEST={getPython(pyproject, section)}\n"
 		f"TESTING={'--group testing' * ('testing' in pyproject.get('dependency-groups', {}))}\n")
 
-def writeRequirements(pyproject: dict[str, Any], pathRepository: Path, pathTemporary: Path) -> None:
+# ruff: ignore[undocumented-public-function]
+def normalizeName(name: str) -> str:
+	#=SIN= `lower`: the names of projects, extras, and groups ignore case, and a requirement can spell a name in another case.
+	return regex.sub(r'[-_.]+', '-', name).lower()
+
+# ruff: ignore[undocumented-parameter]
+def writeRequirements(pyproject: dict[str, Any], pathRepository: Path, pathTemporary: Path, section: str = '') -> None:
 	"""Write `build.in` and `overrides.txt` for `uv pip compile`.
 
 	(AI generated docstring)
@@ -86,10 +118,12 @@ def writeRequirements(pyproject: dict[str, Any], pathRepository: Path, pathTempo
 		The folder that receives the files.
 	"""
 	(pathTemporary / 'build.in').write_text('\n'.join(pyproject['build-system']['requires']), encoding='utf-8')
-	(pathTemporary / 'overrides.txt').write_text(f"{pyproject['project']['name']} @ {pathRepository.as_uri()}", encoding='utf-8')
+	listExtras: list[str] = findExtras(pyproject, section)
+	extras: str = f"[{','.join(listExtras)}]" * bool(listExtras)
+	(pathTemporary / 'overrides.txt').write_text(f"{pyproject['project']['name']}{extras} @ {pathRepository.as_uri()}", encoding='utf-8')
 
 if __name__ == '__main__':
 	pyproject: dict[str, Any] = tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))
-	writeRequirements(pyproject, Path.cwd(), Path(os.environ['RUNNER_TEMP']))
+	writeRequirements(pyproject, Path.cwd(), Path(os.environ['RUNNER_TEMP']), os.environ['SECTION'])
 	with Path(os.environ['GITHUB_ENV']).open('a', encoding='utf-8') as appendStream:
 		appendStream.write(makeEnvironment(pyproject, os.environ['SECTION']))
