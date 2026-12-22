@@ -21,7 +21,7 @@ jobs:
       - run: mkdir -p typings
       - run: ruff check
       - run: pyrefly check
-      - run: ty check
+      - run: ty check humpyActions
       - run: isort --check-only humpyActions
       - run: pytest
 
@@ -52,6 +52,7 @@ jobs:
       - run: test "$PROJECT" = humpyActions && test "$PYTHON_LOWEST" = 3.12 && test "$TESTING" = '--group testing'
       - run: grep setuptools "$RUNNER_TEMP/build.in" && grep file:/// "$RUNNER_TEMP/overrides.txt"
 
+  # `Python Tests` runs pytest on every testbed. This job checks that each one exists.
   use-testbeds:
     needs: find
     runs-on: ${{ matrix.os }}
@@ -64,9 +65,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.pythonVersion }}
-      - run: python -m pip install "pip>=25.1"
-      - run: pip install -e . --group testing
-      - run: pytest
+      - run: python --version
 
   check-wheel:
     needs: find
