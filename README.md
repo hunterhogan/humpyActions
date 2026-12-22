@@ -40,7 +40,7 @@ pip install -e . --group checking
 pytest
 ruff check
 pyrefly check
-ty check
+ty check humpyActions
 ```
 
 To add an action, write `humpyActions/<name>.py` and its test, and add `<name>/action.yml`, which runs the file. Import only
