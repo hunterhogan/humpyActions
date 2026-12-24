@@ -85,8 +85,7 @@ def test_getRequirementsInstall(pyproject: str, expected: tuple[RequirementsDecl
 	pytest.param('3.12', 'Thermal_Probe[usb]>=1.0', 'thermal-probe>=2.5', id='nameNotNormalized'),
 	pytest.param('3.12', 'gauge', '', id='versionAbsent'),
 	pytest.param('3.12', 'gauge==1.2', '', id='versionExact'),
-	pytest.param('3.12', 'dial>=1.0', '', id='notResolved', marks=pytest.mark.xfail(strict=True, raises=KeyError
-		, reason='`makeConstraintNewest` reads the newest version before it uses the answer that the package has none.')),
+	pytest.param('3.12', 'dial>=1.0', '', id='notResolved'),
 	pytest.param('3.12', {'include-group': 'testing'}, '', id='includeGroup'),
 	pytest.param('3.12', 'gauge>=1.2; python_version >= "3.12"', 'gauge>=3.0', id='markerApplies'),
 	pytest.param('3.12', 'gauge>=1.2; python_version < "3.12"', '', id='markerExcludes'),
@@ -137,11 +136,9 @@ def test_raiseMinimum(pathFilenamePyproject: Path, 次: int, expected: str) -> N
 	pytest.param(pyprojectSensors, {'gauge': '>=13'}, False, pyprojectSensors, id='newestFails'),
 	pytest.param(pyprojectSensors, {'gauge': '>=1.9', 'plotter': '>=13', 'tester': '>=2.0'}, False
 		, pyprojectSensors.replace('gauge>=1.2', 'gauge>=1.9').replace('tester>=1.0', 'tester>=2.0'), id='newestExtraFails'),
-	pytest.param((pyprojectVersionAbsent := pyprojectSensors.replace('gauge>=1.2', 'gauge>=13')), {}, False, pyprojectVersionAbsent, id='notResolved'
-		, marks=(markDefectNotResolved := pytest.mark.xfail(strict=True, raises=KeyError
-		, reason='`makeConstraintNewest` reads the newest version of a package that uv did not resolve.'))),
+	pytest.param((pyprojectVersionAbsent := pyprojectSensors.replace('gauge>=1.2', 'gauge>=13')), {}, False, pyprojectVersionAbsent, id='notResolved'),
 	pytest.param((pyprojectMarkerExcludes := pyprojectSensors.replace('"dial>=1.0"', '"dial>=1.0; python_version < \'3.12\'"')), {'gauge': '>=1.9'}, True
-		, pyprojectMarkerExcludes.replace('gauge>=1.2', 'gauge>=1.9'), id='markerExcludes', marks=markDefectNotResolved),
+		, pyprojectMarkerExcludes.replace('gauge>=1.2', 'gauge>=1.9'), id='markerExcludes'),
 	pytest.param((pyprojectGroupIncluded := pyprojectSensors.replace('testing = ', 'checking = ["dial>=1.0", { include-group = "testing" }]\ntesting = '))
 		, {'tester': '>=2.0'}, True, pyprojectGroupIncluded.replace('tester>=1.0', 'tester>=2.0'), id='groupIncludedEarlier'
 		, marks=pytest.mark.xfail(strict=True, reason='The newest versions of a group leave out the requirements of a group that it includes.')),
