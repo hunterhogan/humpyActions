@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from functools import cache, partial
-from itertools import repeat
-from operator import attrgetter
+from itertools import chain, repeat, starmap
+from operator import attrgetter, getitem
 from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
@@ -73,6 +73,22 @@ def findVersionOldest(pyproject: TOMLDocument, passTests吗: Callable[[Requireme
 	version: str = boxOfVersion[bisect_left(boxOfVersion, x=True, lo=1, hi=len(boxOfVersion) - 1, key=versionPasses吗)]
 	return parseVersions(resolveVersions(pyproject, requireVersion(version)))[name]
 
+def getGroupsIncluded(pyproject: TOMLDocument, boxOfRequirement: MutableSequence[str]) -> tuple[MutableSequence[str], ...]:
+	groups = pyproject.get('dependency-groups', {})
+	lookupGroup: dict[str, MutableSequence[str]] = dict(zip(map(canonicalize_name, groups), groups.values(), strict=True))
+	boxOfName: dict[str, None] = {}
+	boxOfNameNext: dict[str, None] = dict.fromkeys(filter(None, map(getNameIncluded, boxOfRequirement)))
+	while boxOfName != boxOfNameNext:
+		boxOfName = boxOfNameNext
+		boxOfNameNext = boxOfName | dict.fromkeys(filter(None, map(getNameIncluded
+			, chain.from_iterable(map(lookupGroup.__getitem__, boxOfName)))))
+	return tuple(map(lookupGroup.__getitem__, boxOfName))
+
+def getNameIncluded(item: str | Mapping[str, str]) -> str:
+	if isinstance(item, str):
+		return ''
+	return canonicalize_name(item['include-group'])
+
 def getPythonLowest(pyproject: TOMLDocument, group: str = '') -> str:
 	lookupGroup = pyproject.get('tool', {}).get('uv', {}).get('dependency-groups', {})
 	requiresPython: str = lookupGroup.get(group, pyproject['project'])['requires-python']
@@ -126,8 +142,10 @@ def raiseMinimumsDeclared(pyproject: TOMLDocument, passTests吗: Callable[[Requi
 		return True
 
 	lookupVersionNewest: dict[str, str] = parseVersions(resolveVersions(pyproject, requirements._replace(resolution='highest')))
+	boxOfGroup: tuple[MutableSequence[str], ...] = (requirements.boxOfRequirement, *getGroupsIncluded(pyproject, requirements.boxOfRequirement))
+	boxOfPlace: tuple[tuple[MutableSequence[str], int], ...] = tuple(chain.from_iterable(map(zip, map(repeat, boxOfGroup), map(range, map(len, boxOfGroup)))))
 	boxOfConstraintNewest: tuple[str, ...] = tuple(map(partial(makeConstraintNewest, lookupVersionNewest, requirements.pythonLowest)
-		, requirements.boxOfRequirement))
+		, starmap(getitem, boxOfPlace)))
 	if not passTests吗(requirements._replace(boxOfConstraint=boxOfConstraintNewest)):
 		message: str = f"I did not raise the minimums of `{requirements.boxOfArgumentUv = }`, because the newest versions fail too."
 		logger.error(message)
@@ -135,9 +153,9 @@ def raiseMinimumsDeclared(pyproject: TOMLDocument, passTests吗: Callable[[Requi
 
 	while not passTests吗(requirements):
 		次: int = findMinimumTooLow(passTests吗, requirements, boxOfConstraintNewest)
-		raiseMinimum(pyproject, requirements.boxOfRequirement, 次, findVersionOldest(pyproject, passTests吗
+		raiseMinimum(pyproject, *boxOfPlace[次], findVersionOldest(pyproject, passTests吗
 			, requirements._replace(boxOfConstraint=boxOfConstraintNewest[次 + 1:])
-			, Requirement(requirements.boxOfRequirement[次]), lookupVersionNewest))
+			, Requirement(getitem(*boxOfPlace[次])), lookupVersionNewest))
 	return True
 
 def raiseMinimumsInstall(pyproject: TOMLDocument, requirementsInstall: RequirementsDeclared) -> bool:

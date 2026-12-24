@@ -140,8 +140,7 @@ def test_raiseMinimum(pathFilenamePyproject: Path, 次: int, expected: str) -> N
 	pytest.param((pyprojectMarkerExcludes := pyprojectSensors.replace('"dial>=1.0"', '"dial>=1.0; python_version < \'3.12\'"')), {'gauge': '>=1.9'}, True
 		, pyprojectMarkerExcludes.replace('gauge>=1.2', 'gauge>=1.9'), id='markerExcludes'),
 	pytest.param((pyprojectGroupIncluded := pyprojectSensors.replace('testing = ', 'checking = ["dial>=1.0", { include-group = "testing" }]\ntesting = '))
-		, {'tester': '>=2.0'}, True, pyprojectGroupIncluded.replace('tester>=1.0', 'tester>=2.0'), id='groupIncludedEarlier'
-		, marks=pytest.mark.xfail(strict=True, reason='The newest versions of a group leave out the requirements of a group that it includes.')),
+		, {'tester': '>=2.0'}, True, pyprojectGroupIncluded.replace('tester>=1.0', 'tester>=2.0'), id='groupIncludedEarlier'),
 ), indirect=['pathFilenamePyproject', 'versionsNeeded'])
 @pytest.mark.usefixtures('versionsNeeded')
 def test_raiseMinimumsProject(pathFilenamePyproject: Path, expected: bool, pyprojectRaised: str) -> None:
