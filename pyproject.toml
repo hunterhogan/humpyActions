@@ -10,7 +10,7 @@ license-files = ["LICEN[CS]E*"]
 authors = [{ name = "Hunter Hogan", email = "HunterHogan@pm.me" }]
 classifiers = ["Private :: Do Not Upload", "Typing :: Typed"]
 urls = { Donate = "https://www.patreon.com/integrated", Homepage = "https://github.com/hunterhogan/humpyActions", Repository = "https://github.com/hunterhogan/humpyActions.git" }
-dependencies = ["packaging>=24.2", "tomlkit>=0.12.1", "urllib3>=2.0.5", "uv>=0.6.7"]
+dependencies = ["packaging>=24.2", "tomlkit>=0.12.1", "urllib3>=2.0.5", "uv>=0.12.0"]
 
 [dependency-groups]
 checking = ["isort>=5.13.2", "pyrefly>=1.6.0.dev5", "ruff>=0.6.9", "tombi>=1.12.0", "ty>=0.0.2", { include-group = "testing" }]
