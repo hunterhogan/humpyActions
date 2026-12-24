@@ -76,7 +76,8 @@ def findVersionOldest(pyproject: TOMLDocument, passTests吗: Callable[[Requireme
 def getPythonLowest(pyproject: TOMLDocument, group: str = '') -> str:
 	lookupGroup = pyproject.get('tool', {}).get('uv', {}).get('dependency-groups', {})
 	requiresPython: str = lookupGroup.get(group, pyproject['project'])['requires-python']
-	return dict(map(attrgetter('operator', 'version'), SpecifierSet(requiresPython)))['>=']
+	lookupVersion: dict[str, str] = dict(map(attrgetter('operator', 'version'), SpecifierSet(requiresPython.replace('.*', ''))))
+	return max(filter(None, map(lookupVersion.get, ('>=', '~=', '=='))), key=Version)
 
 def getRequirementsBuild(pyproject: TOMLDocument, pythonLowest: str) -> RequirementsDeclared:
 	return RequirementsDeclared(pyproject.get('build-system', {}).get('requires', []), ('-',), pythonLowest)

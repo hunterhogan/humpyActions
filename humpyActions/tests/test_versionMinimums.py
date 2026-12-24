@@ -52,9 +52,8 @@ def test_findMinimumTooLow(boxOfConstraintNewest: tuple[str, ...], expected: int
 	pytest.param('>=3.12,<3.15', '3.12', id='upperBoundLast'),
 	pytest.param('<3.15,>=3.12', '3.12', id='upperBoundFirst'),
 	pytest.param('!=3.13.0,>=3.12', '3.12', id='exclusionFirst'),
-	pytest.param('~=3.12', '3.12', id='compatibleRelease', marks=(markDefectLowerBound := pytest.mark.xfail(strict=True, raises=KeyError
-		, reason='`getPythonLowest` finds only a lower bound that `>=` sets.'))),
-	pytest.param('==3.13.*', '3.13', id='equalPrefix', marks=markDefectLowerBound),
+	pytest.param('~=3.12', '3.12', id='compatibleRelease'),
+	pytest.param('==3.13.*', '3.13', id='equalPrefix'),
 ))
 def test_getPythonLowest(requiresPython: str, expected: str) -> None:
 	pyproject: tomlkit.TOMLDocument = tomlkit.parse(f'project = {{ requires-python = "{requiresPython}" }}')
