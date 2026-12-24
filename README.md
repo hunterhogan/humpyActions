@@ -28,12 +28,26 @@ Check out your repository first. Then name the action's folder and the full hash
 A commit hash always gives you the same code. A branch or a tag can change after you read the code. Dependabot can update
 the hash for you.
 
+## Set up a project that requires its own extras
+
+A section of a project can require an extra of the same project. For example, a dependency group of the project `demo` can
+contain `demo[plot]`. Before you use `versionMinimums` or `writeRequirements` in such a project, add this setting to its
+`pyproject.toml`, with the name of the project in place of `demo`:
+
+```toml
+[tool.uv.sources]
+demo = { workspace = true }
+```
+
+Without this setting, uv chooses the newest versions of the requirements of `plot`, not their minimum versions. The tests
+then don't show that a minimum is too low.
+
 ## How the actions run
 
 The runner downloads this repository at the commit that you name, and the action runs one file of
 [`humpyActions/`](humpyActions). Nothing is installed, except that pipx installs exact versions of the packages
-that `makeTestbeds` and `versionMinimums` list in their first lines. `versionMinimums` also installs your project and its
-requirements in temporary environments to test them.
+that `makeTestbeds`, `versionMinimums`, and `writeRequirements` list in their first lines. `versionMinimums` also installs
+your project and its requirements in temporary environments to test them.
 
 ## Develop
 
@@ -46,8 +60,9 @@ ty check humpyActions
 ```
 
 To add an action, write `humpyActions/<name>.py` and its test, and add `<name>/action.yml`, which runs the file. Import only
-the standard library, because the file runs without this package on the import path. Then use the action in
-[`actionTests.yml`](.github/workflows/actionTests.yml), which runs the actions from the checkout.
+the standard library if you can, because the file runs without this package on the import path. If the module needs other
+packages, list their exact versions in its first lines, and run the file with `pipx run`, as `versionMinimums` does. Then
+use the action in [`actionTests.yml`](.github/workflows/actionTests.yml), which runs the actions from the checkout.
 
 
 <!-- === DO_NOT_EDIT: path-sync hunterhogan === -->
