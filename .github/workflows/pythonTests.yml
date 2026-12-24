@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: testbeds
-        uses: hunterhogan/humpyActions/makeTestbeds@237a271b78c2484ce4ab7786d0562d108cc053835a0cf9dfe2774f2e8013ccd1
+        uses: hunterhogan/humpyActions/makeTestbeds@4ebe1fdc8f0b8d19c38ac7e01ca2f3f52e3d77fb416f1dbbb446f21661254e73
 
   make-testbeds:
     needs: find-testbeds
@@ -52,5 +52,5 @@ jobs:
       - run: pip wheel --no-deps --wheel-dir dist .
       - run: pip install dist/*.whl
       # `[tool.wheelTest]` in pyproject.toml lists the exceptions of the project.
-      - uses: hunterhogan/humpyActions/checkWheel@237a271b78c2484ce4ab7786d0562d108cc053835a0cf9dfe2774f2e8013ccd1
+      - uses: hunterhogan/humpyActions/checkWheel@4ebe1fdc8f0b8d19c38ac7e01ca2f3f52e3d77fb416f1dbbb446f21661254e73
 # === OK_EDIT: path-sync hunterhogan ===
