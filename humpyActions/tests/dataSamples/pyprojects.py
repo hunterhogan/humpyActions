@@ -4,6 +4,35 @@
 """
 from __future__ import annotations
 
+pyprojectSensorKit: str = """\
+[build-system]
+requires = ["forge>=1.0"]
+
+[project]
+name = "Sensor.Kit"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["dial>=1.0"]
+
+[project.optional-dependencies]
+all = ["sensor-kit[usb,south,Plot.It]"]
+north = ["gauge>=1.2", "sensor-kit[south]"]
+south = ["writer>=1.0", "sensor-kit[north]"]
+Plot_It = ["plotter>=1.0"]
+usb = ["probe>=1.0"]
+
+[dependency-groups]
+docs = ["SENSOR_KIT [ plot-IT ] (>=0.1)"]
+checking = ["tester[south]>=1.0", { include-group = "Docs" }]
+complete = ["sensor-kit[all]"]
+markers = ["sensor-kit[usb]; python_version < '3.10'", "sensor-kit[Plot_It]; python_version >= '3.10'"]
+legacy = ["sensor-kit[all]; python_version < '3.10'", "sensor-kit[north]"]
+"""
+"""The project requires its own extras, and spells each name in more than one way.
+
+(AI generated docstring)
+"""
+
 pyprojectSensors: str = """\
 [build-system]
 requires = ["forge>=1.0"]
