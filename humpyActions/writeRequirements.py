@@ -69,7 +69,9 @@ def getPython(pyproject: dict[str, Any], section: str) -> str:
 	(AI generated docstring)
 
 	A dependency group can need a newer Python than its project. Such a group has its own `requires-python` in
-	`[tool.uv.dependency-groups]`.
+	`[tool.uv.dependency-groups]`. A version sets a lower bound if its operator is `>=`, `~=`, or `==`. If
+	`requires-python` has more than one lower bound, only the highest one satisfies all of them. If it has no
+	lower bound, such as `<3.15`, the function stops with `ValueError`.
 
 	Parameters
 	----------
@@ -81,7 +83,7 @@ def getPython(pyproject: dict[str, Any], section: str) -> str:
 	Returns
 	-------
 	python : str
-		The version in the first specifier of `requires-python` that sets a lower bound, such as `3.12` for `>=3.12,<4`.
+		The highest of the lower bounds, such as `3.12` for `>=3.12,<4` and `3.12.4` for `~=3.12,>=3.12.4`.
 	"""
 	def getRelease(version: str) -> tuple[int, ...]:
 		return tuple(map(int, version.split('.')))
