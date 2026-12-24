@@ -61,6 +61,8 @@ unnecessary-type-conversion = false
 [tool.pytest]
 addopts = ["--color=yes"]
 empty_parameter_set_mark = "fail_at_collect"
+faulthandler_exit_on_timeout = true
+faulthandler_timeout = "60"
 filterwarnings = ["error"]
 minversion = "9.0"
 strict = true
