@@ -4,8 +4,8 @@
 
 Each composite action of this repository is a folder that has an `action.yml`, and each action runs the module of this
 package that has the same name as the folder. A runner executes the module as a file, without installing this package, so
-a module imports only the standard library. `makeTestbeds` and `versionMinimums` also need other packages, which each lists
-in its first lines.
+a module imports only the standard library if it can. `makeTestbeds`, `versionMinimums`, and `writeRequirements` also need
+other packages, which each lists in its first lines.
 
 Contents
 --------

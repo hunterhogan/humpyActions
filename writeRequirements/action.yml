@@ -1,7 +1,8 @@
 name: Write the requirements of a section
 description: >-
-  Write `build.in` and `overrides.txt` in the folder `RUNNER_TEMP`, and set the environment variables `PROJECT`,
-  `PYTHON_LOWEST`, and `TESTING`, so that uv can resolve the minimum versions of one section.
+  Write `build.in` and `constraints.txt` in the folder `RUNNER_TEMP`, and set the environment variables `PROJECT`,
+  `PYTHON_LOWEST`, and `TESTING`, so that uv can resolve the minimum versions of one section. Give `constraints.txt` to
+  `uv pip compile` with the option `--constraints`.
 inputs:
   section:
     description: An item from the output of `findSections`. Empty text means `dependencies`.
