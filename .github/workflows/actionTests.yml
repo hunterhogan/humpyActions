@@ -85,3 +85,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./commitMinimums
+
+  # The minimums of this project pass, so the action must change nothing.
+  raise-nothing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./versionMinimums
+      - run: git diff --exit-code pyproject.toml

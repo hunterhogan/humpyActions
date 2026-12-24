@@ -10,7 +10,7 @@ license-files = ["LICEN[CS]E*"]
 authors = [{ name = "Hunter Hogan", email = "HunterHogan@pm.me" }]
 classifiers = ["Private :: Do Not Upload", "Typing :: Typed"]
 urls = { Donate = "https://www.patreon.com/integrated", Homepage = "https://github.com/hunterhogan/humpyActions", Repository = "https://github.com/hunterhogan/humpyActions.git" }
-dependencies = ["packaging>=24.2"]
+dependencies = ["packaging>=24.2", "tomlkit>=0.12.1", "urllib3>=2.0.5", "uv>=0.1.6"]
 
 [dependency-groups]
 checking = ["isort>=5.13.2", "pyrefly>=1.6.0.dev5", "ruff>=0.6.9", "tombi>=1.12.0", "ty>=0.0.2", { include-group = "testing" }]
@@ -167,9 +167,8 @@ banned-aliases = { altair = ["alt"], datetime = ["dt"], holoviews = ["hv"], matp
 "gmpy2.bit_test" = "isBit1吗"
 "gmpy2.is_even" = "isEven吗"
 "gmpy2.is_odd" = "isOdd吗"
-"humpy_cytoolz.assoc" = "associateKeyValue"
-"humpy_cytoolz.curry" = "syntacticCurry"
-"humpy_cytoolz.groupby" = "toolz_groupby"
+"humpyToolz.curry" = "syntacticCurry"
+"humpyToolz.groupby" = "toolz_groupby"
 "itertools.product" = "CartesianProduct"
 "math.comb" = "nCr"
 "more_itertools.all_unique" = "allUnique吗"
