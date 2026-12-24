@@ -2,15 +2,30 @@
 
 (AI generated docstring)
 
-The `writeRequirements` action runs this module in the root of a repository, for one section from `findSections`.
+The `writeRequirements` action runs this module in the root of a repository, for one section from
+`findSections`.
 
 Contents
 --------
 Functions
+	getMarkers
+		Add the marker of a requirement to the markers that lead to it.
 	getPython
 		Get the lowest version of Python that a section supports.
+	getRequirementsIncluded
+		Get the requirements of a section, and of each section that it includes, with their markers.
+	getSectionsIncluded
+		Get the sections that one item of a section includes, with their markers.
 	makeEnvironment
 		Make the lines that set the environment variables of the next steps.
+	makeOverrideExtras
+		Make the override for a requirement that names the project itself.
+	makeOverrides
+		Make the overrides with which uv uses the project in the repository.
+	namesProject吗
+		Learn whether a requirement names the project itself.
+	normalizeName
+		Give each spelling of a name the same form.
 	writeRequirements
 		Write `build.in` and `overrides.txt` for `uv pip compile`.
 """
@@ -24,8 +39,28 @@ import os
 import re as regex
 import tomllib
 
-# ruff: ignore[undocumented-public-function]
 def getMarkers(boxOfMarker: tuple[str, ...], requirement: str) -> tuple[str, ...]:
+	"""Add the marker of a requirement to the markers that lead to it.
+
+	(AI generated docstring)
+
+	A marker limits a requirement to some environments, such as `python_version < '3.10'`. If a
+	section includes an extra through a requirement with a marker, that marker also limits every
+	requirement of the extra. The result has each different marker one time, so the search in
+	`getRequirementsIncluded` ends even if extras include each other.
+
+	Parameters
+	----------
+	boxOfMarker : tuple[str, ...]
+		The markers of the requirements through which a section includes this requirement.
+	requirement : str
+		The requirement.
+
+	Returns
+	-------
+	boxOfMarker : tuple[str, ...]
+		The markers in `boxOfMarker`, and then the marker of the requirement if it has a new one.
+	"""
 	return tuple(dict.fromkeys(filter(None, (*boxOfMarker, requirement.partition(';')[2].strip()))))
 
 def getPython(pyproject: dict[str, Any], section: str) -> str:
@@ -52,8 +87,34 @@ def getPython(pyproject: dict[str, Any], section: str) -> str:
 	requiresPython: str = lookupGroup.get(section.removeprefix('--group '), {}).get('requires-python', pyproject['project']['requires-python'])
 	return regex.findall(r'[>~=]=\s*(\d+(?:\.\d+)*)', requiresPython)[0]
 
-# ruff: ignore[undocumented-public-function]
 def getRequirementsIncluded(pyproject: dict[str, Any], section: str) -> tuple[tuple[tuple[str, ...], str | dict[str, str]], ...]:
+	"""Get the requirements of a section, and of each section that it includes, with their markers.
+
+	(AI generated docstring)
+
+	A dependency group can include another group. An extra or a group can also contain a requirement
+	such as `demo[plot]`, which names the project itself and so includes its extra `plot`. An included
+	section can include more sections. If a section includes an extra or a group that `pyproject.toml`
+	does not have, the function stops with `KeyError`.
+
+	The function does not evaluate a marker, because the standard library can't. It keeps the markers
+	for uv. If a section includes another section in two ways with different markers, the result has
+	the requirements of that section one time for each way.
+
+	Parameters
+	----------
+	pyproject : dict[str, Any]
+		The content of `pyproject.toml`.
+	section : str
+		A section from `findSections`, such as `--group testing`.
+
+	Returns
+	-------
+	boxOfRequirement : tuple[tuple[tuple[str, ...], str | dict[str, str]], ...]
+		Pairs of the markers that lead to an item and the item. An item is a requirement or a table
+		such as `{'include-group': 'testing'}`. The result is empty if `section` is empty, because
+		empty text means `dependencies`.
+	"""
 	extras: dict[str, list[str | dict[str, str]]] = pyproject['project'].get('optional-dependencies', {})
 	groups: dict[str, list[str | dict[str, str]]] = pyproject.get('dependency-groups', {})
 	lookupRequirements: dict[tuple[str, str], list[str | dict[str, str]]] = dict(chain(
@@ -73,8 +134,30 @@ def getRequirementsIncluded(pyproject: dict[str, Any], section: str) -> tuple[tu
 			, chain.from_iterable(starmap(getRequirements, boxOfSection)))))
 	return tuple(chain.from_iterable(starmap(getRequirements, boxOfSection)))
 
-# ruff: ignore[undocumented-public-function]
 def getSectionsIncluded(nameProject: str, boxOfMarker: tuple[str, ...], item: str | dict[str, str]) -> tuple[tuple[str, str, tuple[str, ...]], ...]:
+	"""Get the sections that one item of a section includes, with their markers.
+
+	(AI generated docstring)
+
+	An item is a requirement or a table such as `{'include-group': 'testing'}`. A table includes a
+	dependency group. A requirement includes extras only if it names the project itself.
+
+	Parameters
+	----------
+	nameProject : str
+		The name of the project.
+	boxOfMarker : tuple[str, ...]
+		The markers that lead to the item.
+	item : str | dict[str, str]
+		The requirement or the table.
+
+	Returns
+	-------
+	boxOfSection : tuple[tuple[str, str, tuple[str, ...]], ...]
+		The option of uv, the normalized name, and the markers of each section, such as
+		`('--extra', 'plot', ("python_version < '3.10'",))`. The result is empty if the item includes
+		no section.
+	"""
 	if not isinstance(item, str):
 		return (('--group', normalizeName(item['include-group']), boxOfMarker),)
 	if not namesProject吗(nameProject, item):
@@ -104,37 +187,118 @@ def makeEnvironment(pyproject: dict[str, Any], section: str) -> str:
 		f"PYTHON_LOWEST={getPython(pyproject, section)}\n"
 		f"TESTING={'--group testing' * ('testing' in pyproject.get('dependency-groups', {}))}\n")
 
-# ruff: ignore[undocumented-public-function]
 def makeOverrideExtras(nameProject: str, uri: str, boxOfMarker: tuple[str, ...], item: str | dict[str, str]) -> str:
+	"""Make the override for a requirement that names the project itself.
+
+	(AI generated docstring)
+
+	An override replaces the whole requirement, so the override has the extras of the requirement, its
+	marker, and the markers that lead to it. uv uses the override only if every marker applies. Each
+	marker is in parentheses, so that a marker with `or` keeps its meaning.
+
+	Parameters
+	----------
+	nameProject : str
+		The name of the project.
+	uri : str
+		The address of the repository, such as `file:///path`.
+	boxOfMarker : tuple[str, ...]
+		The markers that lead to the item.
+	item : str | dict[str, str]
+		An item from `getRequirementsIncluded`.
+
+	Returns
+	-------
+	override : str
+		The override, such as `demo[usb] @ file:///path ; (python_version < '3.10')`. It is empty if
+		the item does not name the project.
+	"""
 	if not (isinstance(item, str) and namesProject吗(nameProject, item)):
 		return ''
 	extras: str = regex.findall(r'^\s*[\w.-]+\s*(\[[^\]]*\])?', item)[0]
 	return ' ; '.join(filter(None, (f"{nameProject}{extras} @ {uri}", ' and '.join(map('({})'.format, getMarkers(boxOfMarker, item))))))
 
-# ruff: ignore[undocumented-public-function]
 def makeOverrides(pyproject: dict[str, Any], pathRepository: Path, section: str) -> str:
+	"""Make the overrides with which uv uses the project in the repository.
+
+	(AI generated docstring)
+
+	The first line is for the project without extras. Each other line is from `makeOverrideExtras`,
+	for one requirement of the section, or of a section that it includes, that names the project.
+
+	Parameters
+	----------
+	pyproject : dict[str, Any]
+		The content of `pyproject.toml`.
+	pathRepository : Path
+		The absolute path to the root of the repository.
+	section : str
+		A section from `findSections`, such as `--group testing`.
+
+	Returns
+	-------
+	overrides : str
+		The content of `overrides.txt`.
+	"""
 	nameProject: str = pyproject['project']['name']
 	uri: str = pathRepository.as_uri()
 	return '\n'.join((f"{nameProject} @ {uri}", *filter(None, starmap(partial(makeOverrideExtras, nameProject, uri)
 		, getRequirementsIncluded(pyproject, section)))))
 
-# ruff: ignore[undocumented-public-function]
 def namesProject吗(nameProject: str, item: str) -> bool:
+	"""Learn whether a requirement names the project itself.
+
+	(AI generated docstring)
+
+	A requirement can spell the name in another way, such as `sensor-kit` for `Sensor.Kit`, so the
+	comparison uses the names from `normalizeName`.
+
+	Parameters
+	----------
+	nameProject : str
+		The name of the project.
+	item : str
+		The requirement, such as `sensor-kit[plot]`.
+
+	Returns
+	-------
+	namesProject吗 : bool
+		`True` if the requirement names the project.
+	"""
 	return normalizeName(regex.findall(r'^\s*([\w.-]+)', item)[0]) == normalizeName(nameProject)
 
-# ruff: ignore[undocumented-public-function]
 def normalizeName(name: str) -> str:
 	#=SIN= `lower`: the names of projects, extras, and groups ignore case, and a requirement can spell a name in another case.
+	"""Give each spelling of a name the same form.
+
+	(AI generated docstring)
+
+	The names of projects, extras, and dependency groups ignore case, and they treat `-`, `_`, and `.`
+	as the same character.
+
+	Parameters
+	----------
+	name : str
+		The name of a project, an extra, or a group.
+
+	Returns
+	-------
+	nameNormalized : str
+		The name in lowercase, with one `-` in place of each run of `-`, `_`, and `.`, such as
+		`sensor-kit` for `Sensor.Kit`.
+	"""
 	return regex.sub(r'[-_.]+', '-', name).lower()
 
-# ruff: ignore[undocumented-parameter]
 def writeRequirements(pyproject: dict[str, Any], pathRepository: Path, pathTemporary: Path, section: str = '') -> None:
 	"""Write `build.in` and `overrides.txt` for `uv pip compile`.
 
 	(AI generated docstring)
 
-	`build.in` lists the build requirements of the project. A dependency group can contain an extra of its own project, which
-	uv would otherwise get from PyPI, so `overrides.txt` tells uv to use `pathRepository` for the project.
+	`build.in` lists the build requirements of the project. `overrides.txt` is for a section that
+	contains a requirement such as `demo[plot]`, which names the project itself. Without an override,
+	uv gets that project from PyPI. The overrides tell uv to use `pathRepository`, and they keep the
+	extras and the marker of each such requirement, so that uv also resolves the requirements of the
+	extra `plot`.
 
 	Parameters
 	----------
@@ -144,6 +308,9 @@ def writeRequirements(pyproject: dict[str, Any], pathRepository: Path, pathTempo
 		The absolute path to the root of the repository.
 	pathTemporary : Path
 		The folder that receives the files.
+	section : str = ''
+		A section from `findSections`, such as `--group testing`. Empty text means `dependencies`, for
+		which `overrides.txt` has only the line for the project.
 	"""
 	(pathTemporary / 'build.in').write_text('\n'.join(pyproject['build-system']['requires']), encoding='utf-8')
 	(pathTemporary / 'overrides.txt').write_text(makeOverrides(pyproject, pathRepository, section), encoding='utf-8')
