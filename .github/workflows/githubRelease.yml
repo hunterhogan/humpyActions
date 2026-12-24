@@ -20,5 +20,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: hunterhogan/humpyActions/makeRelease@2f7aa32b91750939634eabed4a4ef1d5f10c05292f2a9091e33aff8abeb53467
+      - uses: hunterhogan/humpyActions/makeRelease@237a271b78c2484ce4ab7786d0562d108cc053835a0cf9dfe2774f2e8013ccd1
 # === OK_EDIT: path-sync hunterhogan ===

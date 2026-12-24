@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: sections
-        uses: hunterhogan/humpyActions/findSections@2f7aa32b91750939634eabed4a4ef1d5f10c05292f2a9091e33aff8abeb53467
+        uses: hunterhogan/humpyActions/findSections@237a271b78c2484ce4ab7786d0562d108cc053835a0cf9dfe2774f2e8013ccd1
 
   # Each section has its own job, because a requirement of one section can hide a minimum of another that is too low.
   minimum-versions:
@@ -42,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # The action sets PROJECT, PYTHON_LOWEST, and TESTING, and writes build.in and overrides.txt in RUNNER_TEMP.
-      - uses: hunterhogan/humpyActions/writeRequirements@2f7aa32b91750939634eabed4a4ef1d5f10c05292f2a9091e33aff8abeb53467
+      - uses: hunterhogan/humpyActions/writeRequirements@237a271b78c2484ce4ab7786d0562d108cc053835a0cf9dfe2774f2e8013ccd1
         with:
           section: ${{ matrix.section }}
       - uses: actions/setup-python@v7
@@ -80,17 +80,10 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - id: python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '>=3.13'
-      # pipx installs the requirements that the script lists in its first lines.
       - id: raise
         continue-on-error: true
-        env:
-          PIPX_DEFAULT_PYTHON: ${{ steps.python.outputs.python-path }}
-        run: pipx run .github/scripts/raiseMinimums.py
-      - uses: hunterhogan/humpyActions/commitMinimums@2f7aa32b91750939634eabed4a4ef1d5f10c05292f2a9091e33aff8abeb53467
+        uses: hunterhogan/humpyActions/versionMinimums@237a271b78c2484ce4ab7786d0562d108cc053835a0cf9dfe2774f2e8013ccd1
+      - uses: hunterhogan/humpyActions/commitMinimums@237a271b78c2484ce4ab7786d0562d108cc053835a0cf9dfe2774f2e8013ccd1
       - if: steps.raise.outcome == 'failure'
         run: exit 1
 
