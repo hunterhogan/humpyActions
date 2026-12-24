@@ -45,9 +45,12 @@ pyrefly check
 ty check humpyActions
 ```
 
+pytest stops the whole run if one test takes more than 60 seconds, so that a search that never ends can't hang the run.
+
 To add an action, write `humpyActions/<name>.py` and its test, and add `<name>/action.yml`, which runs the file. Import only
-the standard library, because the file runs without this package on the import path. Then use the action in
-[`actionTests.yml`](.github/workflows/actionTests.yml), which runs the actions from the checkout.
+the standard library if you can, because the file runs without this package on the import path. If the module needs other
+packages, list their exact versions in its first lines, and run the file with `pipx run`, as `versionMinimums` does. Then
+use the action in [`actionTests.yml`](.github/workflows/actionTests.yml), which runs the actions from the checkout.
 
 
 <!-- === DO_NOT_EDIT: path-sync hunterhogan === -->
