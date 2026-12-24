@@ -94,7 +94,7 @@ def writeRequirements(pyproject: dict[str, Any], pathRepository: Path, pathTempo
 		The folder that receives the files.
 	"""
 	(pathTemporary / 'build.in').write_text('\n'.join(pyproject['build-system']['requires']), encoding='utf-8')
-	(pathTemporary / 'overrides.txt').write_text(f"{pyproject['project']['name']} @ {pathRepository.as_uri()}", encoding='utf-8')
+	(pathTemporary / 'constraints.txt').write_text(f"{pyproject['project']['name']} @ {pathRepository.as_uri()}", encoding='utf-8')
 
 if __name__ == '__main__':
 	pyproject: dict[str, Any] = tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))

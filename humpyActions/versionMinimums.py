@@ -176,13 +176,10 @@ def resolveVersions(pyproject: TOMLDocument, requirements: RequirementsDeclared)
 	nameProject: str = pyproject['project']['name']
 	with tempfile.TemporaryDirectory() as pathTemporary:
 		pathFilenameConstraints: Path = Path(pathTemporary, 'constraints.txt')
-		pathFilenameConstraints.write_text('\n'.join(requirements.boxOfConstraint), encoding='utf-8')
-		pathFilenameOverrides: Path = Path(pathTemporary, 'overrides.txt')
-		pathFilenameOverrides.write_text(f"{nameProject} @ {Path.cwd().as_uri()}", encoding='utf-8')
+		pathFilenameConstraints.write_text('\n'.join((f"{nameProject} @ {Path.cwd().as_uri()}", *requirements.boxOfConstraint)), encoding='utf-8')
 		result: subprocess.CompletedProcess[str] = subprocess.run((find_uv_bin(), 'pip', 'compile', *requirements.boxOfArgumentUv
 			, '--python-version', requirements.pythonLowest, '--resolution', requirements.resolution
-			, '--constraints', os.fspath(pathFilenameConstraints), '--overrides', os.fspath(pathFilenameOverrides)
-			, '--no-emit-package', nameProject, '--no-annotate', '--no-header', '--quiet')
+			, '--constraints', os.fspath(pathFilenameConstraints), '--no-emit-package', nameProject, '--no-annotate', '--no-header', '--quiet')
 			, capture_output=True, check=False, encoding='utf-8', input='\n'.join(map(str, requirements.boxOfRequirement)))
 	if result.returncode != 0:
 		message: str = f"I could not resolve `{requirements = }`: {result.stderr.strip()}"

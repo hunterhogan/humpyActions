@@ -50,7 +50,7 @@ jobs:
         with:
           section: ${{ matrix.section }}
       - run: test "$PROJECT" = humpyActions && test "$PYTHON_LOWEST" = 3.12 && test "$TESTING" = '--group testing'
-      - run: grep setuptools "$RUNNER_TEMP/build.in" && grep file:/// "$RUNNER_TEMP/overrides.txt"
+      - run: grep setuptools "$RUNNER_TEMP/build.in" && grep file:/// "$RUNNER_TEMP/constraints.txt"
 
   # `Python Tests` runs pytest on every testbed. This job checks that each one exists.
   use-testbeds:
