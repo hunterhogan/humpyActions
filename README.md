@@ -11,6 +11,7 @@ YAML.
 | [`findSections`](findSections/action.yml) | Lists `dependencies`, each extra, and each dependency group for a matrix |
 | [`makeRelease`](makeRelease/action.yml) | Makes the GitHub release of the version in `pyproject.toml` if it does not exist |
 | [`makeTestbeds`](makeTestbeds/action.yml) | Lists the runners and the versions of Python on which to test a project |
+| [`versionMinimums`](versionMinimums/action.yml) | Raises each minimum version in `pyproject.toml` that fails the project's tests |
 | [`writeRequirements`](writeRequirements/action.yml) | Writes the files with which uv resolves the minimum versions of one section |
 
 Each `action.yml` lists the inputs, the outputs, and the permissions that the action needs. The actions need a Linux runner.
@@ -30,8 +31,9 @@ the hash for you.
 ## How the actions run
 
 The runner downloads this repository at the commit that you name, and the action runs one file of
-[`humpyActions/`](humpyActions). Nothing is installed, except that pipx installs one exact version of `packaging` for
-`makeTestbeds`.
+[`humpyActions/`](humpyActions). Nothing is installed, except that pipx installs exact versions of the packages
+that `makeTestbeds` and `versionMinimums` list in their first lines. `versionMinimums` also installs your project and its
+requirements in temporary environments to test them.
 
 ## Develop
 

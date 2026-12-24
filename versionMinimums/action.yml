@@ -1,0 +1,11 @@
+name: Raise the version minimums that fail
+description: >-
+  Test the minimum versions of each section of `pyproject.toml`. If the tests fail, find each minimum that is too low, and
+  raise it to the oldest version that passes. The action fails if the newest versions of a section fail too. It needs a Linux
+  runner and changes only the checkout, so commit `pyproject.toml` with `commitMinimums`.
+runs:
+  using: composite
+  steps:
+    # pipx installs the requirements that the module lists in its first lines.
+    - shell: bash
+      run: pipx run "$GITHUB_ACTION_PATH/../humpyActions/versionMinimums.py"

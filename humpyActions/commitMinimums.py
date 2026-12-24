@@ -2,7 +2,7 @@
 
 (AI generated docstring)
 
-The `commitMinimums` action runs this module in the root of a repository, after `raiseMinimums.py` raised the minimum
+The `commitMinimums` action runs this module in the root of a repository, after `versionMinimums` raised the minimum
 versions in `pyproject.toml`.
 
 Contents
