@@ -6,7 +6,8 @@
 
 (AI generated docstring)
 
-The `writeRequirements` action runs this module in the root of a repository, for one section from `findSections`.
+The `writeRequirements` action runs this module in the root of a repository, for one section from
+`findSections`. pipx installs `packaging`, which the first lines list, in an environment of its own.
 
 Contents
 --------
@@ -16,7 +17,7 @@ Functions
 	makeEnvironment
 		Make the lines that set the environment variables of the next steps.
 	writeRequirements
-		Write `build.in` and `overrides.txt` for `uv pip compile`.
+		Write `build.in` and `constraints.txt` for `uv pip compile`.
 """
 from __future__ import annotations
 
@@ -35,8 +36,10 @@ def getPython(pyproject: dict[str, Any], section: str) -> str:
 
 	(AI generated docstring)
 
-	A dependency group can need a newer Python than its project. Such a group has its own `requires-python` in
-	`[tool.uv.dependency-groups]`.
+	A dependency group can need a newer Python than its project. Such a group has its own
+	`requires-python` in `[tool.uv.dependency-groups]`. The result has a patch, such as `3.12.4`, only
+	if `requires-python` excludes the versions before it. If `requires-python` has no lower bound,
+	such as `<3.15`, the result is `3.0`.
 
 	Parameters
 	----------
@@ -48,7 +51,7 @@ def getPython(pyproject: dict[str, Any], section: str) -> str:
 	Returns
 	-------
 	python : str
-		The version in the first specifier of `requires-python` that sets a lower bound, such as `3.12` for `>=3.12,<4`.
+		The lowest version that `requires-python` allows, such as `3.12` for `>=3.12,<4`.
 	"""
 	lookupGroup: dict[str, dict[str, str]] = pyproject.get('tool', {}).get('uv', {}).get('dependency-groups', {})
 	requiresPython: str = lookupGroup.get(section.removeprefix('--group '), {}).get('requires-python', pyproject['project']['requires-python'])
@@ -77,12 +80,15 @@ def makeEnvironment(pyproject: dict[str, Any], section: str) -> str:
 		f"TESTING={'--group testing' * ('testing' in pyproject.get('dependency-groups', {}))}\n")
 
 def writeRequirements(pyproject: dict[str, Any], pathRepository: Path, pathTemporary: Path) -> None:
-	"""Write `build.in` and `overrides.txt` for `uv pip compile`.
+	"""Write `build.in` and `constraints.txt` for `uv pip compile`.
 
 	(AI generated docstring)
 
-	`build.in` lists the build requirements of the project. A dependency group can contain an extra of its own project, which
-	uv would otherwise get from PyPI, so `overrides.txt` tells uv to use `pathRepository` for the project.
+	`build.in` lists the build requirements of the project. `constraints.txt` is for a section that
+	contains a requirement such as `demo[plot]`, which names the project itself. The constraint tells
+	uv to use the project in `pathRepository`, not a project from PyPI. Such a project also needs the
+	setting that `README.md` describes. Without the setting, uv chooses the newest versions of the
+	requirements of the extra `plot`.
 
 	Parameters
 	----------
