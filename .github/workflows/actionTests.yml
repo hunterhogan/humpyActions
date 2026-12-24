@@ -93,3 +93,38 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./versionMinimums
       - run: git diff --exit-code pyproject.toml
+
+  # `packaging.metadata` first exists in packaging 23.1, so the tests of this throwaway project fail with its minimums.
+  raise-minimum:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: humpyActions
+      - run: |
+          mkdir tests
+          echo 'import packaging.metadata' > sensors.py
+          printf 'import sensors\n\ndef test_sensors() -> None:\n\tassert sensors.packaging.metadata\n' > tests/test_sensors.py
+          cat > pyproject.toml << 'END'
+          [build-system]
+          requires = ["setuptools>=77.0.3"]
+          build-backend = "setuptools.build_meta"
+
+          [project]
+          name = "sensors"
+          version = "0.1.0"
+          requires-python = ">=3.12"
+          dependencies = ["packaging>=20.0"]
+
+          [dependency-groups]
+          testing = ["pytest>=9.0"]
+
+          [tool.pytest]
+          testpaths = ["tests"]
+
+          [tool.setuptools]
+          py-modules = ["sensors"]
+          END
+          sed 's/packaging>=20.0/packaging>=23.1/' pyproject.toml > "$RUNNER_TEMP/expected.toml"
+      - uses: ./humpyActions/versionMinimums
+      - run: diff "$RUNNER_TEMP/expected.toml" pyproject.toml
