@@ -71,8 +71,7 @@ def test_writeRequirements(tmp_path: Path, filename: str, expected: str) -> None
 	pytest.param('--group checking', 'dial==1.0\nplotter==1.0\ntester==1.0\n', id='extraInGroupIncluded'),
 	pytest.param('--group complete', 'dial==1.0\ngauge==1.2\nplotter==1.0\nprobe==1.0\nwriter==1.0\n', id='extrasNestedInGroup'),
 	pytest.param('--group markers', 'dial==1.0\nplotter==1.0\n', id='markers'),
-	pytest.param('--group legacy', 'dial==1.0\ngauge==1.2\nwriter==1.0\n', id='extrasInExtraExcluded', marks=pytest.mark.xfail(strict=True
-		, reason='`getSectionsIncluded` ignores markers, so `overrides.txt` names the extras inside an extra that a marker excludes.')),
+	pytest.param('--group legacy', 'dial==1.0\ngauge==1.2\nwriter==1.0\n', id='extrasInExtraExcluded'),
 ))
 def test_writeRequirementsVersions(pathFilenamePyproject: Path, section: str, expected: str) -> None:
 	pyproject: dict[str, Any] = tomllib.loads(pathFilenamePyproject.read_text(encoding='utf-8'))

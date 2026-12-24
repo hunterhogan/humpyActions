@@ -17,12 +17,16 @@ Functions
 from __future__ import annotations
 
 from functools import partial
-from itertools import chain, repeat
+from itertools import chain, repeat, starmap
 from pathlib import Path
-from typing import Any, TypeGuard
+from typing import Any
 import os
 import re as regex
 import tomllib
+
+# ruff: ignore[undocumented-public-function]
+def getMarkers(boxOfMarker: tuple[str, ...], requirement: str) -> tuple[str, ...]:
+	return tuple(dict.fromkeys(filter(None, (*boxOfMarker, requirement.partition(';')[2].strip()))))
 
 def getPython(pyproject: dict[str, Any], section: str) -> str:
 	"""Get the lowest version of Python that a section supports.
@@ -49,33 +53,34 @@ def getPython(pyproject: dict[str, Any], section: str) -> str:
 	return regex.findall(r'[>~=]=\s*(\d+(?:\.\d+)*)', requiresPython)[0]
 
 # ruff: ignore[undocumented-public-function]
-def getRequirementsIncluded(pyproject: dict[str, Any], section: str) -> tuple[list[str | dict[str, str]], ...]:
+def getRequirementsIncluded(pyproject: dict[str, Any], section: str) -> tuple[tuple[tuple[str, ...], str | dict[str, str]], ...]:
 	extras: dict[str, list[str | dict[str, str]]] = pyproject['project'].get('optional-dependencies', {})
 	groups: dict[str, list[str | dict[str, str]]] = pyproject.get('dependency-groups', {})
 	lookupRequirements: dict[tuple[str, str], list[str | dict[str, str]]] = dict(chain(
 		zip(zip(repeat('--extra'), map(normalizeName, extras)), extras.values(), strict=True)
 		, zip(zip(repeat('--group'), map(normalizeName, groups)), groups.values(), strict=True)))
-	getSections: partial[tuple[tuple[str, str], ...]] = partial(getSectionsIncluded, pyproject['project']['name'])
-	boxOfSection: dict[tuple[str, str], None] = {}
-	boxOfSectionNext: dict[tuple[str, str], None] = dict.fromkeys(zip(section.split()[:1], map(normalizeName, section.split()[1:]), strict=True))
+
+	def getRequirements(option: str, name: str, boxOfMarker: tuple[str, ...]) -> zip[tuple[tuple[str, ...], str | dict[str, str]]]:
+		return zip(repeat(boxOfMarker), lookupRequirements[option, name])
+
+	getSections: partial[tuple[tuple[str, str, tuple[str, ...]], ...]] = partial(getSectionsIncluded, pyproject['project']['name'])
+	boxOfSection: dict[tuple[str, str, tuple[str, ...]], None] = {}
+	boxOfSectionNext: dict[tuple[str, str, tuple[str, ...]], None] = dict.fromkeys(zip(section.split()[:1]
+		, map(normalizeName, section.split()[1:]), [()] * bool(section), strict=True))
 	while boxOfSection != boxOfSectionNext:
 		boxOfSection = boxOfSectionNext
-		boxOfSectionNext = boxOfSection | dict.fromkeys(chain.from_iterable(map(getSections
-			, chain.from_iterable(map(lookupRequirements.__getitem__, boxOfSection)))))
-	return tuple(map(lookupRequirements.__getitem__, boxOfSection))
+		boxOfSectionNext = boxOfSection | dict.fromkeys(chain.from_iterable(starmap(getSections
+			, chain.from_iterable(starmap(getRequirements, boxOfSection)))))
+	return tuple(chain.from_iterable(starmap(getRequirements, boxOfSection)))
 
 # ruff: ignore[undocumented-public-function]
-def getSectionsIncluded(nameProject: str, item: str | dict[str, str]) -> tuple[tuple[str, str], ...]:
+def getSectionsIncluded(nameProject: str, boxOfMarker: tuple[str, ...], item: str | dict[str, str]) -> tuple[tuple[str, str, tuple[str, ...]], ...]:
 	if not isinstance(item, str):
-		return (('--group', normalizeName(item['include-group'])),)
+		return (('--group', normalizeName(item['include-group']), boxOfMarker),)
 	if not namesProject吗(nameProject, item):
 		return ()
 	extras: str = regex.findall(r'^\s*[\w.-]+\s*(?:\[([^\]]*)\])?', item)[0]
-	return tuple(zip(repeat('--extra'), map(normalizeName, regex.findall(r'[\w.-]+', extras))))
-
-# ruff: ignore[undocumented-public-function]
-def isText吗(item: object) -> TypeGuard[str]:
-	return isinstance(item, str)
+	return tuple(zip(repeat('--extra'), map(normalizeName, regex.findall(r'[\w.-]+', extras)), repeat(getMarkers(boxOfMarker, item))))
 
 def makeEnvironment(pyproject: dict[str, Any], section: str) -> str:
 	"""Make the lines that set the environment variables of the next steps.
@@ -100,11 +105,18 @@ def makeEnvironment(pyproject: dict[str, Any], section: str) -> str:
 		f"TESTING={'--group testing' * ('testing' in pyproject.get('dependency-groups', {}))}\n")
 
 # ruff: ignore[undocumented-public-function]
+def makeOverrideExtras(nameProject: str, uri: str, boxOfMarker: tuple[str, ...], item: str | dict[str, str]) -> str:
+	if not (isinstance(item, str) and namesProject吗(nameProject, item)):
+		return ''
+	extras: str = regex.findall(r'^\s*[\w.-]+\s*(\[[^\]]*\])?', item)[0]
+	return ' ; '.join(filter(None, (f"{nameProject}{extras} @ {uri}", ' and '.join(map('({})'.format, getMarkers(boxOfMarker, item))))))
+
+# ruff: ignore[undocumented-public-function]
 def makeOverrides(pyproject: dict[str, Any], pathRepository: Path, section: str) -> str:
 	nameProject: str = pyproject['project']['name']
 	uri: str = pathRepository.as_uri()
-	return '\n'.join((f"{nameProject} @ {uri}", *map(partial(regex.sub, r'^\s*[\w.-]+\s*(\[[^\]]*\])?[^;]*', rf"{nameProject}\1 @ {uri} ")
-		, filter(partial(namesProject吗, nameProject), filter(isText吗, chain.from_iterable(getRequirementsIncluded(pyproject, section)))))))
+	return '\n'.join((f"{nameProject} @ {uri}", *filter(None, starmap(partial(makeOverrideExtras, nameProject, uri)
+		, getRequirementsIncluded(pyproject, section)))))
 
 # ruff: ignore[undocumented-public-function]
 def namesProject吗(nameProject: str, item: str) -> bool:
