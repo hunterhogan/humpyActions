@@ -83,9 +83,12 @@ def getPython(pyproject: dict[str, Any], section: str) -> str:
 	python : str
 		The version in the first specifier of `requires-python` that sets a lower bound, such as `3.12` for `>=3.12,<4`.
 	"""
+	def getRelease(version: str) -> tuple[int, ...]:
+		return tuple(map(int, version.split('.')))
+
 	lookupGroup: dict[str, dict[str, str]] = pyproject.get('tool', {}).get('uv', {}).get('dependency-groups', {})
 	requiresPython: str = lookupGroup.get(section.removeprefix('--group '), {}).get('requires-python', pyproject['project']['requires-python'])
-	return regex.findall(r'[>~=]=\s*(\d+(?:\.\d+)*)', requiresPython)[0]
+	return max(regex.findall(r'[>~=]=\s*(\d+(?:\.\d+)*)', requiresPython), key=getRelease)
 
 def getRequirementsIncluded(pyproject: dict[str, Any], section: str) -> tuple[tuple[tuple[str, ...], str | dict[str, str]], ...]:
 	"""Get the requirements of a section, and of each section that it includes, with their markers.
