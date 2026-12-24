@@ -72,6 +72,10 @@ def test_writeRequirements(tmp_path: Path, filename: str, expected: str) -> None
 	pytest.param('--group complete', 'dial==1.0\ngauge==1.2\nplotter==1.0\nprobe==1.0\nwriter==1.0\n', id='extrasNestedInGroup'),
 	pytest.param('--group markers', 'dial==1.0\nplotter==1.0\n', id='markers'),
 	pytest.param('--group legacy', 'dial==1.0\ngauge==1.2\nwriter==1.0\n', id='extrasInExtraExcluded'),
+	pytest.param('--group markersOr', 'dial==1.0\ngauge==1.2\nwriter==1.0\n', id='markerOr'),
+	pytest.param('--group markersInnerExclude', 'dial==1.0\ngauge==1.2\nwriter==1.0\n', id='markersNestedInnerExcludes'),
+	pytest.param('--group markersOuterExclude', 'dial==1.0\n', id='markersNestedOuterExcludes'),
+	pytest.param('--extra east', 'dial==1.0\ngauge==1.2\nwriter==1.0\n', id='extrasCircularMarkers'),
 ))
 def test_writeRequirementsVersions(pathFilenamePyproject: Path, section: str, expected: str) -> None:
 	pyproject: dict[str, Any] = tomllib.loads(pathFilenamePyproject.read_text(encoding='utf-8'))

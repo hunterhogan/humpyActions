@@ -20,6 +20,9 @@ north = ["gauge>=1.2", "sensor-kit[south]"]
 south = ["writer>=1.0", "sensor-kit[north]"]
 Plot_It = ["plotter>=1.0"]
 usb = ["probe>=1.0"]
+portable = ["sensor-kit[all]; python_version < '3.10'", "sensor-kit[north]; python_version >= '3.10'"]
+east = ["gauge>=1.2", "sensor-kit[west]; python_version >= '3.10'"]
+west = ["writer>=1.0", "sensor-kit[east]; python_version < '3.14'"]
 
 [dependency-groups]
 docs = ["SENSOR_KIT [ plot-IT ] (>=0.1)"]
@@ -27,6 +30,9 @@ checking = ["tester[south]>=1.0", { include-group = "Docs" }]
 complete = ["sensor-kit[all]"]
 markers = ["sensor-kit[usb]; python_version < '3.10'", "sensor-kit[Plot_It]; python_version >= '3.10'"]
 legacy = ["sensor-kit[all]; python_version < '3.10'", "sensor-kit[north]"]
+markersOr = ["sensor-kit[portable]; python_version >= '3.10' or python_version < '3.9'"]
+markersInnerExclude = ["sensor-kit[portable]; python_version >= '3.10'"]
+markersOuterExclude = ["sensor-kit[portable]; python_version < '3.10'"]
 """
 """The project requires its own extras, and spells each name in more than one way.
 
