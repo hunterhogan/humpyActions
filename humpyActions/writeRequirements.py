@@ -16,8 +16,10 @@ Functions
 """
 from __future__ import annotations
 
+from functools import partial
+from itertools import chain, repeat
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeGuard
 import os
 import re as regex
 import tomllib
@@ -46,6 +48,35 @@ def getPython(pyproject: dict[str, Any], section: str) -> str:
 	requiresPython: str = lookupGroup.get(section.removeprefix('--group '), {}).get('requires-python', pyproject['project']['requires-python'])
 	return regex.findall(r'[>~=]=\s*(\d+(?:\.\d+)*)', requiresPython)[0]
 
+# ruff: ignore[undocumented-public-function]
+def getRequirementsIncluded(pyproject: dict[str, Any], section: str) -> tuple[list[str | dict[str, str]], ...]:
+	extras: dict[str, list[str | dict[str, str]]] = pyproject['project'].get('optional-dependencies', {})
+	groups: dict[str, list[str | dict[str, str]]] = pyproject.get('dependency-groups', {})
+	lookupRequirements: dict[tuple[str, str], list[str | dict[str, str]]] = dict(chain(
+		zip(zip(repeat('--extra'), map(normalizeName, extras)), extras.values(), strict=True)
+		, zip(zip(repeat('--group'), map(normalizeName, groups)), groups.values(), strict=True)))
+	getSections: partial[tuple[tuple[str, str], ...]] = partial(getSectionsIncluded, pyproject['project']['name'])
+	boxOfSection: dict[tuple[str, str], None] = {}
+	boxOfSectionNext: dict[tuple[str, str], None] = dict.fromkeys(zip(section.split()[:1], map(normalizeName, section.split()[1:]), strict=True))
+	while boxOfSection != boxOfSectionNext:
+		boxOfSection = boxOfSectionNext
+		boxOfSectionNext = boxOfSection | dict.fromkeys(chain.from_iterable(map(getSections
+			, chain.from_iterable(map(lookupRequirements.__getitem__, boxOfSection)))))
+	return tuple(map(lookupRequirements.__getitem__, boxOfSection))
+
+# ruff: ignore[undocumented-public-function]
+def getSectionsIncluded(nameProject: str, item: str | dict[str, str]) -> tuple[tuple[str, str], ...]:
+	if not isinstance(item, str):
+		return (('--group', normalizeName(item['include-group'])),)
+	if not namesProject吗(nameProject, item):
+		return ()
+	extras: str = regex.findall(r'^\s*[\w.-]+\s*(?:\[([^\]]*)\])?', item)[0]
+	return tuple(zip(repeat('--extra'), map(normalizeName, regex.findall(r'[\w.-]+', extras))))
+
+# ruff: ignore[undocumented-public-function]
+def isText吗(item: object) -> TypeGuard[str]:
+	return isinstance(item, str)
+
 def makeEnvironment(pyproject: dict[str, Any], section: str) -> str:
 	"""Make the lines that set the environment variables of the next steps.
 
@@ -68,7 +99,24 @@ def makeEnvironment(pyproject: dict[str, Any], section: str) -> str:
 		f"PYTHON_LOWEST={getPython(pyproject, section)}\n"
 		f"TESTING={'--group testing' * ('testing' in pyproject.get('dependency-groups', {}))}\n")
 
-def writeRequirements(pyproject: dict[str, Any], pathRepository: Path, pathTemporary: Path) -> None:
+# ruff: ignore[undocumented-public-function]
+def makeOverrides(pyproject: dict[str, Any], pathRepository: Path, section: str) -> str:
+	nameProject: str = pyproject['project']['name']
+	uri: str = pathRepository.as_uri()
+	return '\n'.join((f"{nameProject} @ {uri}", *map(partial(regex.sub, r'^\s*[\w.-]+\s*(\[[^\]]*\])?[^;]*', rf"{nameProject}\1 @ {uri} ")
+		, filter(partial(namesProject吗, nameProject), filter(isText吗, chain.from_iterable(getRequirementsIncluded(pyproject, section)))))))
+
+# ruff: ignore[undocumented-public-function]
+def namesProject吗(nameProject: str, item: str) -> bool:
+	return normalizeName(regex.findall(r'^\s*([\w.-]+)', item)[0]) == normalizeName(nameProject)
+
+# ruff: ignore[undocumented-public-function]
+def normalizeName(name: str) -> str:
+	#=SIN= `lower`: the names of projects, extras, and groups ignore case, and a requirement can spell a name in another case.
+	return regex.sub(r'[-_.]+', '-', name).lower()
+
+# ruff: ignore[undocumented-parameter]
+def writeRequirements(pyproject: dict[str, Any], pathRepository: Path, pathTemporary: Path, section: str = '') -> None:
 	"""Write `build.in` and `overrides.txt` for `uv pip compile`.
 
 	(AI generated docstring)
@@ -86,10 +134,10 @@ def writeRequirements(pyproject: dict[str, Any], pathRepository: Path, pathTempo
 		The folder that receives the files.
 	"""
 	(pathTemporary / 'build.in').write_text('\n'.join(pyproject['build-system']['requires']), encoding='utf-8')
-	(pathTemporary / 'overrides.txt').write_text(f"{pyproject['project']['name']} @ {pathRepository.as_uri()}", encoding='utf-8')
+	(pathTemporary / 'overrides.txt').write_text(makeOverrides(pyproject, pathRepository, section), encoding='utf-8')
 
 if __name__ == '__main__':
 	pyproject: dict[str, Any] = tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))
-	writeRequirements(pyproject, Path.cwd(), Path(os.environ['RUNNER_TEMP']))
+	writeRequirements(pyproject, Path.cwd(), Path(os.environ['RUNNER_TEMP']), os.environ['SECTION'])
 	with Path(os.environ['GITHUB_ENV']).open('a', encoding='utf-8') as appendStream:
 		appendStream.write(makeEnvironment(pyproject, os.environ['SECTION']))

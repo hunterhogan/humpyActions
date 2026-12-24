@@ -15,7 +15,7 @@ from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
 from packaging.version import Version
 from pathlib import Path
-from typing import NamedTuple, TYPE_CHECKING
+from typing import NamedTuple, TYPE_CHECKING, TypeGuard
 from uv import find_uv_bin
 import logging
 import os
@@ -73,22 +73,6 @@ def findVersionOldest(pyproject: TOMLDocument, passTests吗: Callable[[Requireme
 	version: str = boxOfVersion[bisect_left(boxOfVersion, x=True, lo=1, hi=len(boxOfVersion) - 1, key=versionPasses吗)]
 	return parseVersions(resolveVersions(pyproject, requireVersion(version)))[name]
 
-def getGroupsIncluded(pyproject: TOMLDocument, boxOfRequirement: MutableSequence[str]) -> tuple[MutableSequence[str], ...]:
-	groups = pyproject.get('dependency-groups', {})
-	lookupGroup: dict[str, MutableSequence[str]] = dict(zip(map(canonicalize_name, groups), groups.values(), strict=True))
-	boxOfName: dict[str, None] = {}
-	boxOfNameNext: dict[str, None] = dict.fromkeys(filter(None, map(getNameIncluded, boxOfRequirement)))
-	while boxOfName != boxOfNameNext:
-		boxOfName = boxOfNameNext
-		boxOfNameNext = boxOfName | dict.fromkeys(filter(None, map(getNameIncluded
-			, chain.from_iterable(map(lookupGroup.__getitem__, boxOfName)))))
-	return tuple(map(lookupGroup.__getitem__, boxOfName))
-
-def getNameIncluded(item: str | Mapping[str, str]) -> str:
-	if isinstance(item, str):
-		return ''
-	return canonicalize_name(item['include-group'])
-
 def getPythonLowest(pyproject: TOMLDocument, group: str = '') -> str:
 	lookupGroup = pyproject.get('tool', {}).get('uv', {}).get('dependency-groups', {})
 	requiresPython: str = lookupGroup.get(group, pyproject['project'])['requires-python']
@@ -96,6 +80,23 @@ def getPythonLowest(pyproject: TOMLDocument, group: str = '') -> str:
 
 def getRequirementsBuild(pyproject: TOMLDocument, pythonLowest: str) -> RequirementsDeclared:
 	return RequirementsDeclared(pyproject.get('build-system', {}).get('requires', []), ('-',), pythonLowest)
+
+def getRequirementsIncluded(pyproject: TOMLDocument, requirements: RequirementsDeclared) -> tuple[MutableSequence[str], ...]:
+	extras = pyproject['project'].get('optional-dependencies', {})
+	groups = pyproject.get('dependency-groups', {})
+	lookupRequirements: dict[tuple[str, str], MutableSequence[str]] = dict(chain(
+		zip(zip(repeat('--extra'), map(canonicalize_name, extras)), extras.values(), strict=True)
+		, zip(zip(repeat('--group'), map(canonicalize_name, groups)), groups.values(), strict=True)))
+	getSections: Callable[[str | Mapping[str, str]], tuple[tuple[str, str], ...]] = partial(getSectionsIncluded
+		, pyproject['project']['name'], requirements.pythonLowest)
+	boxOfSection: dict[tuple[str, str], None] = {}
+	boxOfSectionNext: dict[tuple[str, str], None] = dict.fromkeys(zip(requirements.boxOfArgumentUv[1:2]
+		, map(canonicalize_name, requirements.boxOfArgumentUv[2:]), strict=True))
+	while boxOfSection != boxOfSectionNext:
+		boxOfSection = boxOfSectionNext
+		boxOfSectionNext = boxOfSection | dict.fromkeys(chain.from_iterable(map(getSections
+			, chain.from_iterable(map(lookupRequirements.__getitem__, boxOfSection)))))
+	return tuple(map(lookupRequirements.__getitem__, boxOfSection))
 
 def getRequirementsInstall(pyproject: TOMLDocument) -> tuple[RequirementsDeclared, ...]:
 	extras = pyproject['project'].get('optional-dependencies', {})
@@ -105,9 +106,21 @@ def getRequirementsInstall(pyproject: TOMLDocument) -> tuple[RequirementsDeclare
 		, *map(RequirementsDeclared, groups.values(), zip(repeat('pyproject.toml'), repeat('--group'), groups)
 			, map(partial(getPythonLowest, pyproject), groups)))
 
+def getSectionsIncluded(nameProject: str, pythonLowest: str, item: str | Mapping[str, str]) -> tuple[tuple[str, str], ...]:
+	if not isinstance(item, str):
+		return (('--group', canonicalize_name(item['include-group'])),)
+	requirement: Requirement = Requirement(item)
+	if not (namesProject吗(nameProject, item) and markerApplies吗(requirement, pythonLowest)):
+		return ()
+	#=SIN= `sorted`: `extras` is a set, and its order, which decides the minimum that changes, differs between processes.
+	return tuple(zip(repeat('--extra'), sorted(map(canonicalize_name, requirement.extras))))
+
 @cache
 def getVersionsOnPyPI(name: str) -> list[str]:
 	return urllib3.request('GET', f"https://pypi.org/simple/{name}/", headers={'Accept': 'application/vnd.pypi.simple.v1+json'}).json()['versions']
+
+def isText吗(item: object) -> TypeGuard[str]:
+	return isinstance(item, str)
 
 def makeConstraintNewest(lookupVersionNewest: Mapping[str, str], pythonLowest: str, item: object) -> str:
 	if not isinstance(item, str):
@@ -116,15 +129,27 @@ def makeConstraintNewest(lookupVersionNewest: Mapping[str, str], pythonLowest: s
 	name: str = canonicalize_name(requirement.name)
 	minimumApplies吗: bool = ('>=' in map(attrgetter('operator'), requirement.specifier)
 		and name in lookupVersionNewest
-		and (requirement.marker is None or requirement.marker.evaluate({'python_full_version': pythonLowest
-			, 'python_version': '.'.join(pythonLowest.split('.')[:2])})))
+		and markerApplies吗(requirement, pythonLowest))
 	if not minimumApplies吗:
 		return ''
 	return f"{name}>={lookupVersionNewest[name]}"
 
+def makeOverrides(pyproject: TOMLDocument, requirements: RequirementsDeclared) -> str:
+	nameProject: str = pyproject['project']['name']
+	uri: str = Path.cwd().as_uri()
+	return '\n'.join((f"{nameProject} @ {uri}", *map(partial(regex.sub, r'^\s*[\w.-]+\s*(\[[^\]]*\])?[^;]*', rf"{nameProject}\1 @ {uri} ")
+		, filter(partial(namesProject吗, nameProject), filter(isText吗, chain.from_iterable(getRequirementsIncluded(pyproject, requirements)))))))
+
+def markerApplies吗(requirement: Requirement, pythonLowest: str) -> bool:
+	return requirement.marker is None or requirement.marker.evaluate({'python_full_version': pythonLowest
+		, 'python_version': '.'.join(pythonLowest.split('.')[:2])})
+
 def minimumsPassTests吗(pyproject: TOMLDocument, requirementsInstall: RequirementsDeclared, requirementsBuild: RequirementsDeclared) -> bool:
 	return versionsPassTests吗(requirementsInstall.pythonLowest, resolveVersions(pyproject, requirementsInstall)
 		, resolveVersions(pyproject, requirementsBuild), groupTesting吗='testing' in pyproject.get('dependency-groups', {}))
+
+def namesProject吗(nameProject: str, item: str) -> bool:
+	return canonicalize_name(Requirement(item).name) == canonicalize_name(nameProject)
 
 def parseVersions(versions: str | None) -> dict[str, str]:
 	return dict(regex.findall(r'^([\w.-]+)==(\S+)', versions or '', regex.MULTILINE))
@@ -142,7 +167,7 @@ def raiseMinimumsDeclared(pyproject: TOMLDocument, passTests吗: Callable[[Requi
 		return True
 
 	lookupVersionNewest: dict[str, str] = parseVersions(resolveVersions(pyproject, requirements._replace(resolution='highest')))
-	boxOfGroup: tuple[MutableSequence[str], ...] = (requirements.boxOfRequirement, *getGroupsIncluded(pyproject, requirements.boxOfRequirement))
+	boxOfGroup: tuple[MutableSequence[str], ...] = getRequirementsIncluded(pyproject, requirements) or (requirements.boxOfRequirement,)
 	boxOfPlace: tuple[tuple[MutableSequence[str], int], ...] = tuple(chain.from_iterable(map(zip, map(repeat, boxOfGroup), map(range, map(len, boxOfGroup)))))
 	boxOfConstraintNewest: tuple[str, ...] = tuple(map(partial(makeConstraintNewest, lookupVersionNewest, requirements.pythonLowest)
 		, starmap(getitem, boxOfPlace)))
@@ -175,7 +200,7 @@ def resolveVersions(pyproject: TOMLDocument, requirements: RequirementsDeclared)
 		pathFilenameConstraints: Path = Path(pathTemporary, 'constraints.txt')
 		pathFilenameConstraints.write_text('\n'.join(requirements.boxOfConstraint), encoding='utf-8')
 		pathFilenameOverrides: Path = Path(pathTemporary, 'overrides.txt')
-		pathFilenameOverrides.write_text(f"{nameProject} @ {Path.cwd().as_uri()}", encoding='utf-8')
+		pathFilenameOverrides.write_text(makeOverrides(pyproject, requirements), encoding='utf-8')
 		result: subprocess.CompletedProcess[str] = subprocess.run((find_uv_bin(), 'pip', 'compile', *requirements.boxOfArgumentUv
 			, '--python-version', requirements.pythonLowest, '--resolution', requirements.resolution
 			, '--constraints', os.fspath(pathFilenameConstraints), '--overrides', os.fspath(pathFilenameOverrides)

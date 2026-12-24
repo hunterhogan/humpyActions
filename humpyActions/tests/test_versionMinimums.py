@@ -156,8 +156,7 @@ def test_raiseMinimumsProject(pathFilenamePyproject: Path, expected: bool, pypro
 	pytest.param(pyprojectSensors, requirementsSensors._replace(boxOfArgumentUv=('pyproject.toml', '--extra', 'plot')), 'dial==1.0\ngauge==1.2\nplotter==1.0\nprobe==1.0\n', id='extra'),
 	pytest.param(pyprojectSensors, requirementsSensors._replace(boxOfArgumentUv=('pyproject.toml', '--group', 'testing')), 'dial==1.0\ngauge==1.2\nprobe==1.0\ntester==1.0\n', id='group'),
 	pytest.param(pyprojectSensors.replace('writer>=1.0', 'sensors[plot]'), requirementsSensors._replace(boxOfArgumentUv=('pyproject.toml', '--group', 'docs'))
-		, 'dial==1.0\ngauge==1.2\nplotter==1.0\nprobe==1.0\n', id='groupWithExtraOfProject'
-		, marks=pytest.mark.xfail(strict=True, reason='The override of the project leaves out the extras that a requirement names.')),
+		, 'dial==1.0\ngauge==1.2\nplotter==1.0\nprobe==1.0\n', id='groupWithExtraOfProject'),
 	pytest.param(pyprojectSensors, RequirementsDeclared(['forge>=1.5', 'dial'], ('-',), '3.12'), 'dial==1.0\nforge==1.5\n', id='build'),
 	pytest.param(pyprojectSensors, RequirementsDeclared([], ('-',), '3.12'), '', id='buildAbsent'),
 ), indirect=['pathFilenamePyproject'])
