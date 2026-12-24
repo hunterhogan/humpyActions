@@ -102,7 +102,9 @@ def makeConstraintNewest(lookupVersionNewest: Mapping[str, str], pythonLowest: s
 		and name in lookupVersionNewest
 		and (requirement.marker is None or requirement.marker.evaluate({'python_full_version': pythonLowest
 			, 'python_version': '.'.join(pythonLowest.split('.')[:2])})))
-	return f"{name}>={lookupVersionNewest[name]}" * minimumApplies吗
+	if not minimumApplies吗:
+		return ''
+	return f"{name}>={lookupVersionNewest[name]}"
 
 def minimumsPassTests吗(pyproject: TOMLDocument, requirementsInstall: RequirementsDeclared, requirementsBuild: RequirementsDeclared) -> bool:
 	return versionsPassTests吗(requirementsInstall.pythonLowest, resolveVersions(pyproject, requirementsInstall)
