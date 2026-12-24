@@ -4,8 +4,9 @@
 """
 from __future__ import annotations
 
+from itertools import starmap
 from operator import methodcaller
-from packaging.specifiers import SpecifierSet
+from packaging.requirements import Requirement
 from typing import TYPE_CHECKING
 from zipfile import ZipFile
 
@@ -19,14 +20,20 @@ def passWithNeeded吗(lookupNeeded: Mapping[str, str], pythonLowest: str, versio
 
 	(AI generated docstring)
 
-	The keys of `lookupNeeded` are names of packages, and the values are specifiers. A package that is not installed can't
-	break the project.
+	The keys of `lookupNeeded` are names of packages, and the values are specifiers. A marker after a specifier, such as
+	`>=2.0; python_version >= "3.14"`, limits it to some versions of Python. A package that is not installed can't break the
+	project.
 	"""
 	if versions is None or versionsBuild is None:
 		return False
 	lookupVersion: dict[str, str] = dict(map(methodcaller('split', '=='), (versions + versionsBuild).split()))
-	boxOfName: tuple[str, ...] = tuple(lookupNeeded.keys() & lookupVersion.keys())
-	return all(map(SpecifierSet.contains, map(SpecifierSet, map(lookupNeeded.__getitem__, boxOfName)), map(lookupVersion.__getitem__, boxOfName)))
+
+	def satisfies吗(requirement: Requirement) -> bool:
+		return (requirement.name not in lookupVersion
+			or requirement.specifier.contains(lookupVersion[requirement.name])
+			or (requirement.marker is not None and not requirement.marker.evaluate({'python_version': pythonLowest})))
+
+	return all(map(satisfies吗, map(Requirement, starmap(str.__add__, lookupNeeded.items()))))
 
 def writeWheel(pathWheels: Path, name: str, version: str) -> None:
 	"""Write a wheel that has metadata and no modules.

@@ -8,10 +8,10 @@ versions on PyPI, and the environment in which the tests of a project run.
 from __future__ import annotations
 
 from humpyActions.tests import assertEqualTo
-from humpyActions.tests.dataSamples.pyprojects import pyprojectSensors
+from humpyActions.tests.dataSamples.pyprojects import pyprojectSensorKit, pyprojectSensors
 from humpyActions.versionMinimums import (
-	commandSucceeds吗, findMinimumTooLow, getPythonLowest, getRequirementsBuild, getRequirementsInstall, makeConstraintNewest, parseVersions,
-	raiseMinimum, raiseMinimumsProject, RequirementsDeclared, resolveVersions, versionsPassTests吗)
+	commandSucceeds吗, findMinimumTooLow, getGroupsIncluded, getPythonLowest, getRequirementsBuild, getRequirementsInstall,
+	makeConstraintNewest, parseVersions, raiseMinimum, raiseMinimumsProject, RequirementsDeclared, resolveVersions, versionsPassTests吗)
 from hunterMakesPy import raiseIfNone
 from typing import TYPE_CHECKING
 import pytest
@@ -46,6 +46,33 @@ def test_findMinimumTooLow(boxOfConstraintNewest: tuple[str, ...], expected: int
 	requirements: RequirementsDeclared = RequirementsDeclared([], ('pyproject.toml',), '3.12')
 	assertEqualTo(findMinimumTooLow(passTests吗, requirements, boxOfConstraintNewest), expected, findMinimumTooLow.__name__, boxOfConstraintNewest)
 
+@pytest.mark.parametrize('pyproject, boxOfRequirement, expected', (
+	pytest.param('project = { name = "sensors" }', ['dial>=1.0'], (), id='groupsAbsent'),
+	pytest.param("""[dependency-groups]
+checking = [{ include-group = "testing" }]
+testing = ["tester>=1.0"]
+""", [{'include-group': 'checking'}], ([{'include-group': 'testing'}], ['tester>=1.0']), id='groupsNested'),
+	pytest.param("""[dependency-groups]
+"Check.Ing" = ["dial>=1.0"]
+""", [{'include-group': 'check_ing'}], (['dial>=1.0'],), id='groupNotNormalized'),
+	pytest.param("""[dependency-groups]
+north = [{ include-group = "testing" }]
+south = ["dial>=1.0", { include-group = "testing" }]
+testing = ["tester>=1.0"]
+""", [{'include-group': 'north'}, {'include-group': 'south'}]
+		, ([{'include-group': 'testing'}], ['dial>=1.0', {'include-group': 'testing'}], ['tester>=1.0']), id='groupsTwoPaths'),
+	pytest.param("""[dependency-groups]
+north = ["dial>=1.0", { include-group = "south" }]
+south = [{ include-group = "north" }]
+""", ['dial>=1.0', {'include-group': 'south'}], ([{'include-group': 'north'}], ['dial>=1.0', {'include-group': 'south'}]), id='groupsCircular'),
+	pytest.param("""project = { optional-dependencies = { testing = ["dial>=1.0"] } }
+[dependency-groups]
+testing = ["tester>=1.0"]
+""", [{'include-group': 'testing'}], (['tester>=1.0'],), id='extraNamedAsGroup'),
+))
+def test_getGroupsIncluded(pyproject: str, boxOfRequirement: list[str], expected: tuple[list[str | dict[str, str]], ...]) -> None:
+	assertEqualTo(getGroupsIncluded(tomlkit.parse(pyproject), boxOfRequirement), expected, getGroupsIncluded.__name__, pyproject, boxOfRequirement)
+
 @pytest.mark.parametrize('requiresPython, expected', (
 	pytest.param('>=3.12', '3.12', id='lowerBound'),
 	pytest.param('>= 3.12.4', '3.12.4', id='space'),
@@ -54,6 +81,11 @@ def test_findMinimumTooLow(boxOfConstraintNewest: tuple[str, ...], expected: int
 	pytest.param('!=3.13.0,>=3.12', '3.12', id='exclusionFirst'),
 	pytest.param('~=3.12', '3.12', id='compatibleRelease'),
 	pytest.param('==3.13.*', '3.13', id='equalPrefix'),
+	pytest.param('~=3.12,>=3.12.4', '3.12.4', id='lowerBoundsHighestLast'),
+	pytest.param('>=3.12.4,~=3.12', '3.12.4', id='lowerBoundsHighestFirst'),
+	pytest.param('>=3.9,~=3.12', '3.12', id='lowerBoundsNotText'),
+	pytest.param('>=3.12,>=3.9', '3.12', id='operatorTwiceHighestFirst'),
+	pytest.param('>=3.9,>=3.12', '3.12', id='operatorTwiceHighestLast'),
 ))
 def test_getPythonLowest(requiresPython: str, expected: str) -> None:
 	pyproject: tomlkit.TOMLDocument = tomlkit.parse(f'project = {{ requires-python = "{requiresPython}" }}')
@@ -140,6 +172,15 @@ def test_raiseMinimum(pathFilenamePyproject: Path, 次: int, expected: str) -> N
 		, pyprojectMarkerExcludes.replace('gauge>=1.2', 'gauge>=1.9'), id='markerExcludes'),
 	pytest.param((pyprojectGroupIncluded := pyprojectSensors.replace('testing = ', 'checking = ["dial>=1.0", { include-group = "testing" }]\ntesting = '))
 		, {'tester': '>=2.0'}, True, pyprojectGroupIncluded.replace('tester>=1.0', 'tester>=2.0'), id='groupIncludedEarlier'),
+	pytest.param((pyprojectGroupsPython := pyprojectSensors.replace('"writer>=1.0"', '"writer>=1.0", { include-group = "testing" }'))
+		, {'tester': '>=2.0; python_version >= "3.14"'}, True, pyprojectGroupsPython.replace('tester>=1.0', 'tester>=2.0'), id='groupNewerPython'),
+	pytest.param((pyprojectGroupsCircular := pyprojectSensors.replace('testing = ', 'north = [{ include-group = "south" }]\nsouth = [{ include-group = "north" }]\ntesting = '))
+		, {}, False, pyprojectGroupsCircular, id='groupsCircular'),
+	pytest.param((pyprojectExtraInGroup := pyprojectSensors.replace('plot = ', 'testing = ').replace('testing = ["tester>=1.0"]'
+			, 'all = ["dial>=1.0", { include-group = "testing" }]\ntesting = ["sensors[testing]", "tester>=1.0"]')
+			.replace('[tool.uv]\n', '[tool.uv]\nsources = { sensors = { workspace = true } }\n'))
+		, {'plotter': '>=2.0', 'tester': '>=2.0'}, True
+		, pyprojectExtraInGroup.replace('plotter>=1.0', 'plotter>=2.0').replace('tester>=1.0', 'tester>=2.0'), id='extraInGroupIncluded'),
 ), indirect=['pathFilenamePyproject', 'versionsNeeded'])
 @pytest.mark.usefixtures('versionsNeeded')
 def test_raiseMinimumsProject(pathFilenamePyproject: Path, expected: bool, pyprojectRaised: str) -> None:
@@ -154,9 +195,23 @@ def test_raiseMinimumsProject(pathFilenamePyproject: Path, expected: bool, pypro
 	pytest.param(pyprojectSensors, requirementsSensors._replace(boxOfConstraint=('gauge>=13',)), None, id='constraintUnsatisfiable'),
 	pytest.param(pyprojectSensors, requirementsSensors._replace(boxOfArgumentUv=('pyproject.toml', '--extra', 'plot')), 'dial==1.0\ngauge==1.2\nplotter==1.0\nprobe==1.0\n', id='extra'),
 	pytest.param(pyprojectSensors, requirementsSensors._replace(boxOfArgumentUv=('pyproject.toml', '--group', 'testing')), 'dial==1.0\ngauge==1.2\nprobe==1.0\ntester==1.0\n', id='group'),
-	pytest.param(pyprojectSensors.replace('writer>=1.0', 'sensors[plot]'), requirementsSensors._replace(boxOfArgumentUv=('pyproject.toml', '--group', 'docs'))
-		, 'dial==1.0\ngauge==1.2\nplotter==1.0\nprobe==1.0\n', id='groupWithExtraOfProject'
-		, marks=pytest.mark.xfail(strict=True, reason='The override of the project leaves out the extras that a requirement names.')),
+	pytest.param(pyprojectSensors.replace('writer>=1.0', 'sensors[plot]').replace('[tool.uv]\n', '[tool.uv]\nsources = { sensors = { workspace = true } }\n')
+		, requirementsSensors._replace(boxOfArgumentUv=('pyproject.toml', '--group', 'docs'), pythonLowest='3.14')
+		, 'dial==1.0\ngauge==1.2\nplotter==1.0\nprobe==1.0\n', id='groupWithExtraOfProject'),
+	pytest.param(pyprojectSensorKit, requirementsSensors._replace(boxOfArgumentUv=('pyproject.toml', '--extra', 'all'))
+		, 'dial==1.0\ngauge==1.2\nplotter==1.0\nprobe==1.0\nwriter==1.0\n', id='extrasNested'),
+	pytest.param(pyprojectSensorKit, requirementsSensors._replace(boxOfArgumentUv=('pyproject.toml', '--extra', 'south'))
+		, 'dial==1.0\ngauge==1.2\nwriter==1.0\n', id='extrasCircular'),
+	pytest.param(pyprojectSensorKit, requirementsSensors._replace(boxOfArgumentUv=('pyproject.toml', '--group', 'docs'))
+		, 'dial==1.0\nplotter==1.0\n', id='extraNotNormalized'),
+	pytest.param(pyprojectSensorKit, requirementsSensors._replace(boxOfArgumentUv=('pyproject.toml', '--group', 'checking'))
+		, 'dial==1.0\nplotter==1.0\ntester==1.0\n', id='extraInGroupIncluded'),
+	pytest.param(pyprojectSensorKit, requirementsSensors._replace(boxOfArgumentUv=('pyproject.toml', '--group', 'complete'))
+		, 'dial==1.0\ngauge==1.2\nplotter==1.0\nprobe==1.0\nwriter==1.0\n', id='extrasNestedInGroup'),
+	pytest.param(pyprojectSensorKit, requirementsSensors._replace(boxOfArgumentUv=('pyproject.toml', '--group', 'markers'))
+		, 'dial==1.0\nplotter==1.0\n', id='markers'),
+	pytest.param(pyprojectSensorKit, requirementsSensors._replace(boxOfArgumentUv=('pyproject.toml', '--group', 'legacy'))
+		, 'dial==1.0\ngauge==1.2\nwriter==1.0\n', id='extrasInExtraExcluded'),
 	pytest.param(pyprojectSensors, RequirementsDeclared(['forge>=1.5', 'dial'], ('-',), '3.12'), 'dial==1.0\nforge==1.5\n', id='build'),
 	pytest.param(pyprojectSensors, RequirementsDeclared([], ('-',), '3.12'), '', id='buildAbsent'),
 ), indirect=['pathFilenamePyproject'])
@@ -166,7 +221,7 @@ def test_resolveVersions(pathFilenamePyproject: Path, requirements: Requirements
 
 @pytest.mark.parametrize('pathFilenamePyproject', [pyprojectSensors.replace('writer>=1.0', 'sensors')], indirect=True, ids=['groupWithProject'])
 def test_resolveVersionsWithoutProject(pathFilenamePyproject: Path) -> None:
-	requirements: RequirementsDeclared = RequirementsDeclared([], ('pyproject.toml', '--group', 'docs'), '3.12')
+	requirements: RequirementsDeclared = RequirementsDeclared([], ('pyproject.toml', '--group', 'docs'), '3.14')
 	versions: str = raiseIfNone(resolveVersions(tomlkit.parse(pathFilenamePyproject.read_bytes()), requirements))
 	assert 'sensors @' not in versions, f'{resolveVersions.__name__} should leave out the project, but it returned {versions!r}.'
 
