@@ -9,7 +9,8 @@ inputs:
 runs:
   using: composite
   steps:
+    # pipx installs the requirements that the module lists in its first lines.
     - shell: bash
       env:
         SECTION: ${{ inputs.section }}
-      run: python3 "$GITHUB_ACTION_PATH/../humpyActions/writeRequirements.py"
+      run: pipx run "$GITHUB_ACTION_PATH/../humpyActions/writeRequirements.py"

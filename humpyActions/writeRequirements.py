@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["packaging==26.4"]
+# ///
 """Write the files and the environment variables with which uv resolves minimum versions.
 
 (AI generated docstring)
@@ -16,11 +20,15 @@ Functions
 """
 from __future__ import annotations
 
+from itertools import product as CartesianProduct, starmap
+from packaging.specifiers import SpecifierSet
 from pathlib import Path
 from typing import Any
 import os
-import re as regex
 import tomllib
+
+# No version of Python has 100 patches, and '' is first so that `>=3.12` gives `3.12`, not `3.12.0`.
+boxOfPatch: tuple[str, ...] = ('', *map('.{}'.format, range(1, 100)))
 
 def getPython(pyproject: dict[str, Any], section: str) -> str:
 	"""Get the lowest version of Python that a section supports.
@@ -44,7 +52,7 @@ def getPython(pyproject: dict[str, Any], section: str) -> str:
 	"""
 	lookupGroup: dict[str, dict[str, str]] = pyproject.get('tool', {}).get('uv', {}).get('dependency-groups', {})
 	requiresPython: str = lookupGroup.get(section.removeprefix('--group '), {}).get('requires-python', pyproject['project']['requires-python'])
-	return regex.findall(r'[>~=]=\s*(\d+(?:\.\d+)*)', requiresPython)[0]
+	return next(SpecifierSet(requiresPython).filter(starmap('3.{}{}'.format, CartesianProduct(range(100), boxOfPatch))))
 
 def makeEnvironment(pyproject: dict[str, Any], section: str) -> str:
 	"""Make the lines that set the environment variables of the next steps.
@@ -86,7 +94,7 @@ def writeRequirements(pyproject: dict[str, Any], pathRepository: Path, pathTempo
 		The folder that receives the files.
 	"""
 	(pathTemporary / 'build.in').write_text('\n'.join(pyproject['build-system']['requires']), encoding='utf-8')
-	(pathTemporary / 'overrides.txt').write_text(f"{pyproject['project']['name']} @ {pathRepository.as_uri()}", encoding='utf-8')
+	(pathTemporary / 'constraints.txt').write_text(f"{pyproject['project']['name']} @ {pathRepository.as_uri()}", encoding='utf-8')
 
 if __name__ == '__main__':
 	pyproject: dict[str, Any] = tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))

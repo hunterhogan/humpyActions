@@ -44,7 +44,7 @@ def test_makeEnvironment(lookupGroup: dict[str, list[str]], expected: str) -> No
 
 @pytest.mark.parametrize('filename, expected', (
 	pytest.param('build.in', 'setuptools>=77.0.3\nwheel', id='build'),
-	pytest.param('overrides.txt', 'sensors @ file://{drive}/repositories/sensors%20old', id='overrides'),
+	pytest.param('constraints.txt', 'sensors @ file://{drive}/repositories/sensors%20old', id='constraints'),
 ))
 def test_writeRequirements(tmp_path: Path, filename: str, expected: str) -> None:
 	"""An absolute path, and so its URI, starts with a drive on Windows.
