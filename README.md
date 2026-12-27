@@ -47,7 +47,8 @@ then don't show that a minimum is too low.
 The runner downloads this repository at the commit that you name, and the action runs one file of
 [`humpyActions/`](humpyActions). Nothing is installed, except that pipx installs exact versions of the packages
 that `makeTestbeds`, `versionMinimums`, and `writeRequirements` list in their first lines. `versionMinimums` also installs
-your project and its requirements in temporary environments to test them.
+your project and its requirements in temporary environments to test them. If `pyproject.toml` changed, `commitMinimums`
+uses pipx to run tombi.
 
 ## Develop
 
