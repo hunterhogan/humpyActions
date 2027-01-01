@@ -161,7 +161,7 @@ def importModule(module: str) -> str:
 	process: subprocess.CompletedProcess[str] = subprocess.run((sys.executable, '-P', '-X', 'utf8', '-c', f"import {module}")
 		, check=False, encoding='utf-8', stderr=subprocess.PIPE)
 	if process.returncode:
-		return process.stderr.strip().rpartition('\n')[2] or f"exit code {process.returncode}"
+		return process.stderr.strip().rpartition('\n')[2].partition('. Did you mean:')[0] or f"exit code {process.returncode}"
 	return ''
 
 def checkWheel(boxOfFilename: Collection[str], boxOfTracked: Iterable[str], wheelTest: dict[str, Any]) -> bool:
